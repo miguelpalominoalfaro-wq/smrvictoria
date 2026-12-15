@@ -374,9 +374,10 @@ const GAMAS=['Estándar','Media','Alta'];
 const ESTILOS=['Coreano','Tipo Pandora','Clásico','Minimalista'];
 const CH=['Instagram','Facebook','WhatsApp','TikTok','Presencial','Otro'];
 const BR0=['Xuping','Xuping Jingjing','Delicate','Fashion Jewelry','COB Korean Design','Fashion Jewelry S925'];
+const MAT0=['Base libre de níquel (hipoalergénica), con doble baño de oro de 18k','Doble baño de oro de 18k','Baño de oro de 18k','Acero inoxidable con baño de oro de 18k','Acero inoxidable','Plata 925','Baño de rodio (acabado oro blanco)'];
 const KEY={items:'code',sales:'id',clients:'id'};
 const NUMS={items:['num','stock','precio','com','costo','emb','t','del'],sales:['q','p','com','paid','nc','fr','ad','t','del'],clients:['t','del']};
-let S={items:[],sales:[],clients:[],cfg:{org:14,orgQ:100,car:20,carQ:100,cajaJ:0,cajaB:0,types:{}},brands:BR0.slice(),conn:{url:'',key:'',name:''},role:'admin',sheetUrl:'',catEx:{},catBg:'marmol'};
+let S={items:[],sales:[],clients:[],cfg:{org:14,orgQ:100,car:20,carQ:100,cajaJ:0,cajaB:0,types:{},materials:MAT0.slice()},brands:BR0.slice(),conn:{url:'',key:'',name:''},role:'admin',sheetUrl:'',catEx:{},catBg:'marmol'};
 let tab='items',ph='',curOld=null,comTouched=false,ready=false;
 let F={tipo:'',gama:'',color:'',marca:'',estilo:'',q:'',stock:false};
 const live=a=>a.filter(x=>!x.del);
@@ -402,6 +403,8 @@ const saldo=s=>Math.max(0,Math.round((s.q*s.p-abon(s))*100)/100);
 const pagada=s=>s.est!=='cuo'||saldo(s)<=0.004;
 const nextDue=s=>{if(s.est!=='cuo')return null;const n=+s.nc||0,fr=+s.fr||30,ad=+s.ad||0,cu=n?Math.round((s.q*s.p-ad)/n*100)/100:0;if(!cu||saldo(s)<=0.004)return null;const k=Math.max(0,Math.floor((abon(s)-ad)/cu+1e-6)),d=new Date(s.d+'T12:00:00');d.setDate(d.getDate()+(k+1)*fr);return{f:d.toISOString().slice(0,10),m:(k+1>=n)?saldo(s):Math.min(saldo(s),cu)}};
 const brands=()=>BR0.concat(S.brands.filter(x=>!BR0.includes(x)));
+const materials=()=>Array.isArray(S.cfg.materials)?S.cfg.materials:MAT0.slice();
+function updateMaterial(i,v){const a=materials().slice(),old=a[i],val=String(v||'').trim();if(!old)return;if(!val){setSync('El material no puede quedar vacío');render();return}if(a.some((x,j)=>j!==i&&x.toLowerCase()===val.toLowerCase())){setSync('Ese material ya existe');render();return}a[i]=val;S.cfg.materials=a;persist();setSync('Lista de materiales actualizada');const f=$('#f-mat');if(f){const cur=f.value;const dl=$('#mats');if(dl)dl.innerHTML=a.map(x=>`<option value="${esc(x)}">`).join('');f.value=cur}}
 const myName=()=>S.conn.name||(admin()?'Administrador':'Colaborador');
 const pad=n=>String(n).padStart(3,'0');
 const nextNum=p=>Math.max(0,...live(S.items).filter(i=>i.code.startsWith(p+'-')).map(i=>parseInt(i.code.split('-')[1])||0))+1;
@@ -504,7 +507,7 @@ function openItem(code,pre){
   <div class="grid"><div><label>Marca</label><select id="f-marca">${opts(brands(),base.marca||brands()[0])}</select></div>
   <div><label>Gama</label><select id="f-gama" onchange="hint()">${opts(GAMAS,base.gama||'Estándar')}</select></div></div>
   <label>Estilo (para la venta)</label><select id="f-estilo">${opts(ESTILOS,base.estilo||'Coreano')}</select>
-  <label>Descripción (diseño, tamaño, detalle)</label><input id="f-desc" value="${esc(base.desc||'')}" placeholder="Ej.: Aretes de corazón con zirconias"> <label>Material de fabricación (aparecerá en el catálogo PDF)</label><input id="f-mat" list="mats" placeholder="Ej.: Acero inoxidable con baño de oro de 18k" value="${esc(base.mat||'')}"><div class="mu">Escribe el material real de esta pieza. Este dato se guarda al pulsar Guardar y se mostrará en la ficha del catálogo.</div><datalist id="mats"><option value="Base libre de níquel (hipoalergénica), con doble baño de oro de 18k"><option value="Doble baño de oro de 18k"><option value="Baño de oro de 18k"><option value="Acero inoxidable con baño de oro de 18k"><option value="Acero inoxidable"><option value="Plata 925"><option value="Baño de rodio (acabado oro blanco)"></datalist>
+  <label>Descripción (diseño, tamaño, detalle)</label><input id="f-desc" value="${esc(base.desc||'')}" placeholder="Ej.: Aretes de corazón con zirconias"> <label>Material de fabricación (aparecerá en el catálogo PDF)</label><input id="f-mat" list="mats" placeholder="Ej.: Acero inoxidable con baño de oro de 18k" value="${esc(base.mat||'')}"><div class="mu">Escribe el material real de esta pieza. Este dato se guarda al pulsar Guardar y se mostrará en la ficha del catálogo.</div><datalist id="mats">${materials().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   <div class="grid"><div><label>Costo (S/) · privado</label><input id="f-costo" type="number" step="0.01" inputmode="decimal" oninput="hint()" value="${it?costo(it):(base.costo||'')}"></div>
   <div><label>Stock comprado</label><input id="f-stock" type="number" inputmode="numeric" value="${it?it.stock:1}"></div></div>
   <div class="grid"><div><label>Comisión por pieza (S/)</label><input id="f-com" type="number" step="0.01" inputmode="decimal" oninput="comTouched=true;hint()" value="${it?(it.com||0):tyC(p).c}"></div>
@@ -662,7 +665,10 @@ function vCfg(){
   <div class="grid" style="margin-top:8px">${f('Caja dorada de juego (S/ por unidad)','cajaJ')}${f('Caja dorada de brazalete (S/ por unidad)','cajaB')}</div><p class="mu">Se aplica automáticamente a los <b>juegos</b> y <b>brazaletes (pulseras)</b> de gama <b>Alta</b>, en lugar de la bolsa de organza (el cartoncito se mantiene). Las demás piezas usan organza + cartoncito. Empaque y embalaje por pieza: juego Alta <b id="empj">${NF(emp({tipo:'Juegos',gama:'Alta'}))}</b> · brazalete Alta <b id="empb">${NF(emp({tipo:'Pulseras',gama:'Alta'}))}</b></p></div>
   <div class="card"><b>Comisión y ganancia por defecto</b><div class="tw"><table><tr><th>Tipo</th><th>Comisión</th><th>Ganancia</th></tr>${TYPES.map(t=>{const v=tyC(t.p);return `<tr><td>${t.n} (${t.p})</td><td><input type="number" step="0.01" value="${v.c}" oninput="setTy('${t.p}','c',this.value)"></td><td><input type="number" step="0.01" value="${v.g}" oninput="setTy('${t.p}','g',this.value)"></td></tr>`}).join('')}</table></div><button class="p" style="margin-top:8px;width:100%" data-a="applycom">Aplicar estas comisiones a todas las piezas existentes</button><p class="mu">Cambia la comisión de cada pieza según su tipo. No altera las ventas ya registradas.</p></div>
   <div class="card"><b>Comisión por pieza</b><p class="mu">Edita la comisión de cada pieza. Se guarda al escribir.</p><div class="tw"><table><tr><th>Código</th><th>Descripción</th><th>Costo</th><th>Comisión</th></tr>${live(S.items).sort((a,b)=>a.code.localeCompare(b.code)).map(i=>`<tr><td><b>${esc(i.code)}</b></td><td class="mu">${esc(i.desc)}</td><td>${NF(costo(i))}</td><td><input type="number" step="0.01" inputmode="decimal" style="min-width:70px" value="${+i.com||0}" oninput="setItemCom('${esc(i.code)}',this.value)"></td></tr>`).join('')}</table></div></div>
-  <div class="card"><b>Marcas</b><div class="chips" style="flex-wrap:wrap;overflow:visible">${brands().map(b=>`<button data-a="rmbrand" data-b="${esc(b)}">${esc(b)} ✕</button>`).join('')}</div><div class="row" style="margin-top:6px"><input id="nb" placeholder="Nueva marca"><button class="p" data-a="addbrand">Agregar</button></div></div>`:''}
+  <div class="card"><b>Marcas</b><div class="chips" style="flex-wrap:wrap;overflow:visible">${brands().map(b=>`<button data-a="rmbrand" data-b="${esc(b)}">${esc(b)} ✕</button>`).join('')}</div><div class="row" style="margin-top:6px"><input id="nb" placeholder="Nueva marca"><button class="p" data-a="addbrand">Agregar</button></div></div>
+  <div class="card"><b>Lista de materiales</b><p class="mu">Administra las opciones que aparecen al registrar o editar una joya. Puedes cambiar el nombre, agregar o quitar opciones. Los materiales ya guardados en las joyas no se borran.</p>
+  ${materials().map((m,i)=>`<div class="row" style="margin:7px 0"><input aria-label="Material ${i+1}" value="${esc(m)}" onchange="updateMaterial(${i},this.value)"><button class="bad" data-a="rmmat" data-i="${i}" title="Quitar material">Quitar</button></div>`).join('')}
+  <div class="row" style="margin-top:10px"><input id="nmat" placeholder="Nuevo material"><button class="p" data-a="addmat">Agregar</button></div></div>`:''}
   <div class="card"><b>Respaldo</b><div class="row" style="margin-top:8px;flex-wrap:wrap"><button data-a="bk">Descargar respaldo</button><button onclick="$('#rf').click()">Restaurar</button></div><input id="rf" type="file" accept=".json" hidden onchange="imp(this)"><p class="mu">La hoja de Google Sheets ya es tu base de datos en Excel; este respaldo es una copia extra.</p></div>`;
 }
 /* ---------- publicaciones para redes ---------- */
@@ -728,10 +734,10 @@ function diseno(desc){const m=DISENOS.exec((desc||'').replace(/\s*·.*$/,''));re
 function catInfo(i){
   const L=pubTexts(i)[0].split('\n'),dl=((i.desc||'')+' '+i.marca).toLowerCase();
   let m=noBrand(pubTexts.lastMat||'').replace('(hipoalergénica) con','(hipoalergénica), con').replace(/oro 18k/,'oro de 18k');
-  if(m) m='Material: '+m;
   const ex=[];if(/x3|tripack/.test(dl))ex.push('Set de 3 pares.');const ta=/talla\s*(\d+)/i.exec(i.desc||'');if(ta)ex.push('Talla '+ta[1]+'.');
-  const p=+i.precio||0,base=NOMP[i.tipo]||i.tipo,dis=diseno(i.desc);
-  return {nom:base+(dis?' '+dis:''),col:i.color,d:'',m:(m+' '+ex.join(' ')).trim(),pr:p?'S/ '+(p%1?p.toFixed(2):p.toFixed(0)):'Consultar precio'};
+  const p=+i.precio||0,base=NOMP[i.tipo]||i.tipo;
+  const d=noBrand(String(i.desc||'').trim());
+  return {nom:base,col:i.color,d,m:(m+' '+ex.join(' ')).trim(),pr:p?'S/ '+(p%1?p.toFixed(2):p.toFixed(0)):'Consultar precio'};
 }
 function vCat(){
   const th=S.catBg&&THEMES[S.catBg]?S.catBg:'marmol';
@@ -862,7 +868,9 @@ const act={
   delsale:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Seguro?';return}const s=S.sales.find(x=>x.id===d.i);s.del=1;touch('sales',s);render()},
   pay:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Confirmas? Toca otra vez';return}live(S.sales).filter(s=>s.w===d.w&&(s.com||0)>0&&!s.paid).forEach(s=>{s.paid=1;touch('sales',s)});render()},
   addbrand:()=>{const v=$('#nb').value.trim();if(!v||brands().includes(v))return;S.brands=brands().concat(v);persist();render()},
-  rmbrand:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Quitar? Toca otra vez';return}S.brands=brands().filter(b=>b!==d.b);persist();render()}
+  rmbrand:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Quitar? Toca otra vez';return}S.brands=brands().filter(b=>b!==d.b);persist();render()},
+  addmat:()=>{const v=$('#nmat').value.trim(),a=materials();if(!v)return;if(a.some(x=>x.toLowerCase()===v.toLowerCase())){setSync('Ese material ya existe');return}S.cfg.materials=a.concat(v);persist();render();setSync('Material agregado a la lista')},
+  rmmat:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Quitar?';return}const a=materials().slice(),i=+d.i;if(i<0||i>=a.length)return;a.splice(i,1);S.cfg.materials=a;persist();render();setSync('Opción retirada. Los materiales ya registrados en joyas se conservan')}
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&act[t.dataset.a])act[t.dataset.a](t.dataset,t)});
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render();window.scrollTo(0,0)}};
@@ -880,7 +888,7 @@ function render(){
 (async()=>{
   const x=await idbGet('S');
   if(x&&x.items)S=Object.assign(S,x);
-  if(S.cfg.cajaJ==null)S.cfg.cajaJ=0;if(S.cfg.cajaB==null)S.cfg.cajaB=0;if(!S.catEx)S.catEx={};
+  if(S.cfg.cajaJ==null)S.cfg.cajaJ=0;if(S.cfg.cajaB==null)S.cfg.cajaB=0;if(!S.catEx)S.catEx={};if(!Array.isArray(S.cfg.materials))S.cfg.materials=MAT0.slice();
   ready=true;render();sync();
 })();
 </script></body></html>
