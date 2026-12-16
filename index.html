@@ -682,7 +682,7 @@ function pubTexts(i){
   const dbl=/xuping/i.test(i.marca)&&/dorado|rosé/i.test(i.color);
   const bano=dbl?'doble baño de oro 18k':oro?'baño de oro 18k':(/plateado/i.test(i.color)?'baño de rodio (acabado oro blanco)':'acabado fino');
   const s925=/925/.test(dl),cris=/jingjing|jinjin|cristal|swarovski/.test(dl),set3=/x3|tripack/.test(dl);
-  const mt=(i.finish||i.mat||'').trim().replace(/\.+$/,''),mat=mt?[mt.charAt(0).toUpperCase()+mt.slice(1)+'.',cris&&!/cristal/i.test(mt)?'Con cristales de alto brillo.':'',s925&&!/925/.test(mt)?'Poste de plata 925 para pieles sensibles.':''].filter(Boolean).join(' '):/xuping/i.test(i.marca)?`Base libre de níquel (hipoalergénica) con ${bano}${cris?' y cristales de alto brillo':''}.${s925?' Poste de plata 925 para pieles sensibles.':''}`:[cris?'Con cristales de alto brillo.':'',s925?'Poste de plata 925 para pieles sensibles.':''].filter(Boolean).join(' ');pubTexts.lastMat=mat;
+  const mt=(i.finish||i.mat||'').trim().replace(/\.+$/,''),mat=mt?[mt.charAt(0).toUpperCase()+mt.slice(1)+'.',cris&&!/cristal/i.test(mt)?'Con cristales de alto brillo.':'',s925&&!/925/.test(mt)?'Poste de plata 925 para pieles sensibles.':''].filter(Boolean).join(' '):[cris?'Con cristales de alto brillo.':'',s925?'Poste de plata 925 para pieles sensibles.':''].filter(Boolean).join(' ');pubTexts.lastMat=mat;
   const pr=i.precio?`S/ ${(+i.precio).toFixed(0)}`:'consulta el precio';
   const marca='';
   const t1=`✨ ${nom} ${col}${marca} ✨\n${d}.\n${mat?'💎 '+mat+'\n':''}🎁 Ideal para regalar o lucir todos los días${set3?' (3 pares en 1)':''}.\n💰 ${pr}\n📲 ¡Pídelo por DM o WhatsApp! Envíos a todo Huancayo y provincias.\n🛵 Delivery disponible en Huancayo. ¿Otro destino? Coordinamos el envío por WhatsApp.\nCódigo: ${i.code}`;
