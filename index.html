@@ -735,7 +735,7 @@ function diseno(desc){const m=DISENOS.exec((desc||'').replace(/\s*·.*$/,''));re
 function catInfo(i){
   const L=pubTexts(i)[0].split('\n'),dl=((i.desc||'')+' '+i.marca).toLowerCase();
   let m=noBrand(pubTexts.lastMat||'').replace('(hipoalergénica) con','(hipoalergénica), con').replace(/oro 18k/,'oro de 18k');
-  const ex=[];if(/x3|tripack/.test(dl))ex.push('Set de 3 pares.');const ta=/talla\s*(\d+)/i.exec(i.desc||'');if(ta)ex.push('Talla '+ta[1]+'.');
+  const ex=[];if(/x3|tripack/.test(dl))ex.push('Set de 3 pares.');
   const p=+i.precio||0,base=NOMP[i.tipo]||i.tipo;
   const d=noBrand(String(i.desc||'').trim());
   return {nom:base,col:i.color,d,m:(m+' '+ex.join(' ')).trim(),pr:p?'S/ '+(p%1?p.toFixed(2):p.toFixed(0)):'Consultar precio'};
