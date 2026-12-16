@@ -85,19 +85,24 @@ html,body{margin:0!important;padding:0!important;background:var(--pbg,#FEFDFC)!i
 #pc .hl{font-size:10pt;letter-spacing:2.5mm;color:var(--ptx,#0A0A0C)}
 #pc .ht{font:8.5pt Arial,Helvetica,sans-serif;letter-spacing:1.5mm;margin-right:-1.5mm;color:var(--pac,#8A6A24)}
 #pc .ru{position:absolute;z-index:2;left:16mm;right:16mm;height:0;border-top:.2mm solid var(--pln,#DEDAD2)}
-#pc .gr{position:absolute;z-index:2;left:16mm;top:30mm;width:178mm;display:grid;grid-template-columns:84.5mm 84.5mm;column-gap:9mm;row-gap:9mm;grid-auto-rows:118mm}
-#pc .it{height:118mm;overflow:hidden;break-inside:avoid}
-#pc .im{width:84.5mm;height:80mm;padding:2mm;background:#fff;border:.2mm solid var(--pln,#DEDAD2)}
+#pc .gr{position:absolute;z-index:2;left:16mm;top:30mm;width:178mm;display:grid;grid-template-columns:84.5mm 84.5mm;column-gap:9mm;row-gap:6mm;grid-auto-rows:116mm}
+#pc .it{height:116mm;overflow:hidden;break-inside:avoid}
+#pc .im{width:84.5mm;height:86mm}
 #pc .im img{width:100%;height:100%;object-fit:contain;display:block}
 #pc .r{display:flex;justify-content:space-between;align-items:baseline;margin-top:3mm;line-height:5mm}
 #pc .r .c{font:8pt Arial,Helvetica,sans-serif;letter-spacing:.6mm;color:var(--pmu,#706c68)}
 #pc .r .p{font:bold 12pt Arial,Helvetica,sans-serif;color:var(--pac,#8A6A24)}
 #pc .r .p.q{font-size:9pt}
 #pc .it h4{margin:1.5mm 0 0;font:bold 10.5pt Arial,Helvetica,sans-serif;line-height:5mm;color:var(--ptx,#0A0A0C);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pc .it p{margin:1mm 0 0;font:8.5pt/4.05mm Arial,Helvetica,sans-serif;color:var(--pmu,#706c68);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-#pc .ft{position:absolute;z-index:2;left:16mm;right:16mm;top:279.5mm;padding:0 12mm;text-align:center;font:7pt/3.8mm Arial,Helvetica,sans-serif;color:var(--pmu,#706c68)}
+#pc .it p{margin:1mm 0 0;font:8.5pt/4.05mm Arial,Helvetica,sans-serif;color:var(--pmu,#706c68);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#pc .ft{position:absolute;z-index:2;left:16mm;right:16mm;top:277.4mm;padding:0 12mm;text-align:center;font:7pt/3.6mm Arial,Helvetica,sans-serif;color:var(--pmu,#706c68)}
 #pc .ft p{margin:0}#pc .ft .f1{color:var(--pac,#8A6A24)}
-#pc .pn{position:absolute;z-index:2;right:16mm;top:279.5mm;font:7pt/3.8mm Arial,Helvetica,sans-serif;color:var(--pac,#8A6A24)}
+#pc .pn{position:absolute;z-index:2;right:16mm;top:277.4mm;font:7pt/3.6mm Arial,Helvetica,sans-serif;color:var(--pac,#8A6A24)}
+#pc .fr{position:absolute;z-index:2;left:6mm;top:6mm;right:6mm;bottom:6mm;border:.25mm solid var(--pac,#8A6A24)}
+#pc .fr2{position:absolute;z-index:2;left:7.5mm;top:7.5mm;right:7.5mm;bottom:7.5mm;border:.1mm solid var(--pac,#8A6A24)}
+#pc .sl{margin-top:10mm;font:italic 12pt/5mm "Times New Roman",Times,Georgia,serif;color:var(--ptx,#0A0A0C)}
+#pc .fz{position:absolute;z-index:2;left:16mm;right:16mm;top:23mm;text-align:center;font:italic 9.5pt/5mm "Times New Roman",Times,Georgia,serif;color:var(--pmu,#706c68)}
+#pc .bk{top:70mm}#pc .bk .lg{width:30mm}#pc .bk h1{font-size:20pt;letter-spacing:4.5mm;padding-left:4.5mm}#pc .bk .ct{margin-bottom:8mm}#pc .bk p{margin:0;font:9.5pt/6.5mm Arial,Helvetica,sans-serif}
 #pc .cv{position:absolute;z-index:2;left:0;right:0;top:84mm;text-align:center}
 #pc .lg{width:36mm;height:auto;display:block;margin:0 auto}
 #pc .cv h1{margin:11mm 0 0;font:400 24pt/8.5mm "Times New Roman",Times,Georgia,serif;letter-spacing:5.5mm;padding-left:5.5mm;color:var(--ptx,#0A0A0C)}
@@ -727,9 +732,12 @@ const FOOTS={
   c:'Pedidos por DM o WhatsApp · Entregas y delivery en Huancayo · Envíos a otros destinos por coordinación',
   d:'Tu pedido llega a tu puerta en Huancayo · Para otros destinos, coordinamos el envío por WhatsApp'
 };
-const FOOT2='Escríbenos con el código que te interesó y lo separamos para ti';
+const FOOT2='Escríbenos con el código que te interesó y lo separamos para ti · Fotos referenciales';
 const CONTACT='Instagram: Victoria_Joyería · Facebook: Victoria joyería contemporánea · WhatsApp: +51 950 361 519';
 const footLines=()=>[FOOTS[S.catFoot]||FOOTS.a,FOOT2,CONTACT];
+const LEMA='Hecho para brillar contigo';
+const FRASES={Aretes:'Pequeños destellos que iluminan tu día.',Juegos:'Conjuntos pensados para brillar de pies a cabeza.',Collares:'Un brillo cerca del corazón.',Pulseras:'Brillo que acompaña cada gesto.',Anillos:'Un detalle que habla de ti.',Tobilleras:'Brillo en cada paso.'};
+const backLines=()=>[FOOTS[S.catFoot]||FOOTS.a,FOOT2].concat(CONTACT.split(' · ')).filter(Boolean);
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 /* texto ligero = el mismo que ya genera "Publicar en redes", sin marca ni emojis */
 const DISENOS=/(?<![\p{L}])(?:tripack|corazon(?:es)?|corazón(?:es)?|estrella|gato|perrito|flor(?:es)?|mariposa|aro|gota|luna|saturno|árbol de navidad|copo de nieve|tulipanes|rosas|snoopy|conejo|huella|huesos|listón|lazo|cubo|planta|chunky|rombos|cuadrados?|punto de luz|pandora)(?![\p{L}])/iu;
@@ -762,7 +770,7 @@ function catView(){
   const chips=[['','Todas',A.length],['in','Incluidas',c.inc],['out','Excluidas',c.out],['nofoto','Sin foto',c.nof],['sold','Agotadas',c.sold]];
   const card=i=>{const t=catInfo(i),inc=catIn(i),can=left(i)>0&&!!i.foto;
     const pills=(left(i)<=0?'<span class="pill bad">Agotada · no entra</span>':!i.foto?'<span class="pill bad">Sin foto · no entra</span>':inc?'<span class="pill ok">Incluida</span>':'<span class="pill wait">Excluida</span>')+(i.precio?'':' <span class="pill bad">Sin precio</span>');
-    return `<div class="card cc ${inc?'':'off'}">${i.foto?`<img src="${esc(i.foto)}" alt="" loading="lazy" data-a="zoom" data-u="${esc(i.foto)}">`:'<div class="nf">Sin foto</div>'}<div style="flex:1;min-width:0"><b style="color:var(--ac)">${esc(i.code)}</b> &nbsp;<b>${esc(t.pr)}</b><div>${esc(t.nom)} · ${esc(t.col)}</div><div class="mu">${esc((t.d+' '+t.m).trim())}</div><div style="margin-top:4px">${pills}</div><div class="row" style="margin-top:8px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--tx);font-size:13px"><input type="checkbox" style="width:auto" data-c="${esc(i.code)}" ${inc?'checked':''} ${can?'':'disabled'} onchange="catTog(this.dataset.c,this.checked)"> Incluir</label><button data-a="edit" data-c="${esc(i.code)}">${i.foto?'Cambiar foto / editar':'Subir foto'}</button></div></div></div>`};
+    return `<div class="card cc ${inc?'':'off'}">${i.foto?`<img src="${esc(i.foto)}" alt="" loading="lazy" data-a="zoom" data-u="${esc(i.foto)}">`:'<div class="nf">Sin foto</div>'}<div style="flex:1;min-width:0"><b style="color:var(--ac)">${esc(i.code)}</b> &nbsp;<b>${esc(t.pr)}</b><div>${esc(t.nom)} · ${esc(t.col)}</div><div class="mu">${esc([t.d,t.m].filter(Boolean).join(' · '))}</div><div style="margin-top:4px">${pills}</div><div class="row" style="margin-top:8px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--tx);font-size:13px"><input type="checkbox" style="width:auto" data-c="${esc(i.code)}" ${inc?'checked':''} ${can?'':'disabled'} onchange="catTog(this.dataset.c,this.checked)"> Incluir</label><button data-a="edit" data-c="${esc(i.code)}">${i.foto?'Cambiar foto / editar':'Subir foto'}</button></div></div></div>`};
   const L=A.filter(flt);
   return `<div class="st"><div class="card"><span class="mu">Incluidas</span><b style="color:var(--ok)">${c.inc}</b></div><div class="card"><span class="mu">Excluidas por ti</span><b>${c.out}</b></div><div class="card"><span class="mu">Sin foto</span><b style="color:var(--bad)">${c.nof}</b></div><div class="card"><span class="mu">Agotadas</span><b>${c.sold}</b></div></div>
   <button class="p big" style="margin-top:10px" data-a="catpdf" ${c.inc?'':'disabled'}>Generar catálogo PDF (${c.inc} piezas)</button>
@@ -786,23 +794,25 @@ async function catPdf(){
   const bg=c=>{doc.setFillColor(...(c||BG));doc.rect(0,0,W,H,'F');if(T.img&&!c)doc.addImage(MARBLE,'JPEG',0,0,W,H,undefined,'FAST')};
   /* portada: logotipo principal de tu manual (V en marco con diamante dorado), sobre negro o el color elegido si es oscuro */
   const foot=n=>{doc.setDrawColor(...LN);doc.setLineWidth(.2);doc.line(M,H-20,W-M,H-20);doc.setFont('helvetica','normal');doc.setFontSize(7);
-    footLines().forEach((t,k)=>{doc.setTextColor(...(k?MU:AC));doc.text(doc.splitTextToSize(t,W-2*M-24)[0],W/2,H-15.5+k*3.8,{align:'center'})});
-    if(n){doc.setTextColor(...AC);doc.text(String(n),W-M,H-15.5,{align:'right'})}};
+    footLines().forEach((t,k)=>{doc.setTextColor(...(k?MU:AC));doc.text(doc.splitTextToSize(t,W-2*M-24)[0],W/2,H-17+k*3.6,{align:'center'})});
+    if(n){doc.setTextColor(...AC);doc.text(String(n),W-M,H-17,{align:'right'})}};
+  const fr=()=>{doc.setDrawColor(...AC);doc.setLineWidth(.25);doc.rect(6,6,W-12,H-12);doc.setLineWidth(.1);doc.rect(7.5,7.5,W-15,H-15)};
   const cx=W/2,y0=84,lw=36,lh=lw*359/307;
   bg();
   doc.addImage(T.dark?LOGO_W:LOGO_D,'PNG',cx-lw/2,y0,lw,lh);
   doc.setTextColor(...TX);doc.setFont('times','normal');doc.setFontSize(24);sp('VICTORIA',cx,y0+lh+17,5.5,'c');
   doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...AC);sp('JOYERÍA',cx,y0+lh+25,4,'c');
-  doc.setDrawColor(...AC);doc.setLineWidth(.25);doc.line(cx-14,y0+lh+39,cx+14,y0+lh+39);
-  doc.setFontSize(8.5);doc.setTextColor(...TX);sp('CATÁLOGO',cx,y0+lh+53,4,'c');
-  doc.setTextColor(...MU);doc.text(mes.charAt(0).toUpperCase()+mes.slice(1),cx,y0+lh+61,{align:'center'});
-  doc.text(L.length+' piezas disponibles',cx,y0+lh+67,{align:'center'});
-  foot(0);
+  fr();doc.setDrawColor(...AC);doc.setLineWidth(.25);doc.line(cx-14,y0+lh+36,cx+14,y0+lh+36);
+  doc.setFont('times','italic');doc.setFontSize(12);doc.setTextColor(...TX);doc.text('«'+LEMA+'»',cx,y0+lh+48,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...TX);sp('CATÁLOGO',cx,y0+lh+64,4,'c');
+  doc.setTextColor(...MU);doc.text(mes.charAt(0).toUpperCase()+mes.slice(1),cx,y0+lh+72,{align:'center'});
+  doc.text(L.length+' piezas disponibles',cx,y0+lh+78,{align:'center'});
   /* páginas de piezas: 4 por página (2x2), agrupadas por tipo */
-  const gap=9,cw=(W-2*M-gap)/2,bh=80,ch=118,top=30;let pg=1;
+  const hg=9,vg=6,cw=(W-2*M-hg)/2,bh=86,ch=116,top=30;let pg=1;
   const frame=tipo=>{
     bg();
     if(T.img){doc.setGState(new doc.GState({opacity:.62}));doc.setFillColor(255,255,255);doc.rect(0,0,W,H,'F');doc.setGState(new doc.GState({opacity:1}))}
+    fr();
     doc.setFont('times','normal');doc.setFontSize(10);doc.setTextColor(...TX);sp('VICTORIA JOYERÍA',M,16,2.5,'l');
     doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...AC);sp(tipo.toUpperCase(),W-M,16,1.5,'r');
     doc.setDrawColor(...LN);doc.setLineWidth(.2);doc.line(M,21,W-M,21);
@@ -812,19 +822,27 @@ async function catPdf(){
     const g=L.filter(i=>i.tipo===tp.n);
     for(let s=0;s<g.length;s+=4){
       doc.addPage();pg++;frame(tp.n);
+      if(s===0){doc.setFont('times','italic');doc.setFontSize(9.5);doc.setTextColor(...MU);doc.text(FRASES[tp.n]||'',W/2,26.5,{align:'center'})}
       g.slice(s,s+4).forEach((i,k)=>{
-        const x=M+(k%2)*(cw+gap),y=top+Math.floor(k/2)*(ch+gap),t=catInfo(i),r=im[i.code];
-        doc.setFillColor(255,255,255);doc.setDrawColor(...LN);doc.setLineWidth(.2);doc.rect(x,y,cw,bh,'FD');
-        const f=Math.min((cw-4)/r.w,(bh-4)/r.h),iw=r.w*f,ih=r.h*f;
+        const x=M+(k%2)*(cw+hg),y=top+Math.floor(k/2)*(ch+vg),t=catInfo(i),r=im[i.code];
+        const f=Math.min(cw/r.w,bh/r.h),iw=r.w*f,ih=r.h*f;
         doc.addImage(r.d,'JPEG',x+(cw-iw)/2,y+(bh-ih)/2,iw,ih,undefined,'FAST');
         doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);sp(i.code,x,y+bh+7,.6,'l');
         doc.setFont('helvetica','bold');doc.setFontSize(t.pr[0]==='S'?12:9);doc.setTextColor(...AC);doc.text(t.pr,x+cw,y+bh+7,{align:'right'});
         doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(...TX);doc.text(doc.splitTextToSize(t.nom+' · '+t.col,cw)[0],x,y+bh+15);
         doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...MU);doc.setLineHeightFactor(1.35);
-        doc.text(doc.splitTextToSize((t.d+' '+t.m).trim(),cw).slice(0,4),x,y+bh+21);
+        doc.text(doc.splitTextToSize([t.d,t.m].filter(Boolean).join(' · '),cw).slice(0,3),x,y+bh+21);
       });
     }
   });
+  doc.addPage();bg();fr();
+  {const bw=30,bl=bw*359/307,by=70;doc.addImage(T.dark?LOGO_W:LOGO_D,'PNG',cx-bw/2,by,bw,bl);
+   doc.setTextColor(...TX);doc.setFont('times','normal');doc.setFontSize(20);sp('VICTORIA',cx,by+bl+14,4.5,'c');
+   doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...AC);sp('JOYERÍA',cx,by+bl+21,3.5,'c');
+   doc.setDrawColor(...AC);doc.setLineWidth(.25);doc.line(cx-14,by+bl+31,cx+14,by+bl+31);
+   doc.setFont('times','italic');doc.setFontSize(12);doc.setTextColor(...TX);doc.text('«'+LEMA+'»',cx,by+bl+43,{align:'center'});
+   doc.setFont('helvetica','normal');doc.setFontSize(8.5);sp('CONTÁCTANOS',cx,by+bl+60,4,'c');
+   doc.setFontSize(9.5);doc.setTextColor(...MU);backLines().forEach((t,k)=>doc.text(t,cx,by+bl+72+k*6.5,{align:'center'}))}
   doc.save('Catalogo Victoria Joyeria '+now.toISOString().slice(0,10)+'.pdf');
   setSync('Catálogo listo · '+L.length+' piezas');
 }
@@ -832,19 +850,20 @@ async function catPdf(){
 async function catPrint(){
   const L=catAll().filter(catIn);if(!L.length)return setSync('No hay piezas incluidas en el catálogo');
   const T=THEMES[S.catBg]||THEMES.marmol,now=new Date(),mes=MESES[now.getMonth()]+' '+now.getFullYear();
-  const mb=T.img?`<img class="mb" src="${MARBLE}" alt="">`:'';
+  const mb=T.img?`<img class="mb" src="${MARBLE}" alt="">`:'',FR='<div class="fr"></div><div class="fr2"></div>';
   const ft=n=>`<div class="ru" style="top:277mm"></div><div class="ft">${footLines().map((t,k)=>`<p class="${k?'':'f1'}">${esc(t)}</p>`).join('')}</div>${n?`<span class="pn">${n}</span>`:''}`;
-  let h=`<div class="pg">${mb}<div class="cv"><img class="lg" src="${T.dark?LOGO_W:LOGO_D}" alt=""><h1>VICTORIA</h1><div class="jy">JOYERÍA</div><i class="ln"></i><div class="ct">CATÁLOGO</div><p>${esc(mes.charAt(0).toUpperCase()+mes.slice(1))}</p><p>${L.length} piezas disponibles</p></div>${ft(0)}</div>`;
+  let h=`<div class="pg">${mb}<div class="cv"><img class="lg" src="${T.dark?LOGO_W:LOGO_D}" alt=""><h1>VICTORIA</h1><div class="jy">JOYERÍA</div><i class="ln"></i><div class="sl">«${LEMA}»</div><div class="ct">CATÁLOGO</div><p>${esc(mes.charAt(0).toUpperCase()+mes.slice(1))}</p><p>${L.length} piezas disponibles</p></div>${FR}</div>`;
   let pg=1;
   TYPES.forEach(tp=>{
     const g=L.filter(i=>i.tipo===tp.n);
     for(let s=0;s<g.length;s+=4){
       pg++;
-      h+=`<div class="pg">${mb}${T.img?'<div class="ov"></div>':''}<div class="hd"><span class="hl">VICTORIA JOYERÍA</span><span class="ht">${esc(tp.n.toUpperCase())}</span></div><div class="ru" style="top:21mm"></div><div class="gr">`+
-        g.slice(s,s+4).map(i=>{const t=catInfo(i);return `<div class="it"><div class="im"><img src="${esc(i.foto)}" alt=""></div><div class="r"><span class="c">${esc(i.code)}</span><span class="p${t.pr[0]==='S'?'':' q'}">${esc(t.pr)}</span></div><h4>${esc(t.nom)} · ${esc(t.col)}</h4><p>${esc((t.d+' '+t.m).trim())}</p></div>`}).join('')+
+      h+=`<div class="pg">${mb}${T.img?'<div class="ov"></div>':''}${FR}<div class="hd"><span class="hl">VICTORIA JOYERÍA</span><span class="ht">${esc(tp.n.toUpperCase())}</span></div><div class="ru" style="top:21mm"></div>${s===0?`<div class="fz">${esc(FRASES[tp.n]||'')}</div>`:''}<div class="gr">`+
+        g.slice(s,s+4).map(i=>{const t=catInfo(i);return `<div class="it"><div class="im"><img src="${esc(i.foto)}" alt=""></div><div class="r"><span class="c">${esc(i.code)}</span><span class="p${t.pr[0]==='S'?'':' q'}">${esc(t.pr)}</span></div><h4>${esc(t.nom)} · ${esc(t.col)}</h4><p>${esc([t.d,t.m].filter(Boolean).join(' · '))}</p></div>`}).join('')+
         `</div>${ft(pg)}</div>`;
     }
   });
+  h+=`<div class="pg">${mb}<div class="cv bk"><img class="lg" src="${T.dark?LOGO_W:LOGO_D}" alt=""><h1>VICTORIA</h1><div class="jy">JOYERÍA</div><i class="ln"></i><div class="sl">«${LEMA}»</div><div class="ct">CONTÁCTANOS</div>${backLines().map(t=>`<p>${esc(t)}</p>`).join('')}</div>${FR}</div>`;
   $('#pc').innerHTML=h;
   const rt=document.documentElement.style,V={'--pbg':T.bg,'--ptx':T.tx,'--pac':T.ac,'--pmu':T.mu,'--pln':T.ln};
   Object.keys(V).forEach(k=>rt.setProperty(k,rgb(V[k])));
