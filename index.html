@@ -704,15 +704,16 @@ function cuoBlock(s){if(s.est!=='cuo')return'';const tot=s.q*s.p,sd=saldo(s),nd=
 function openPay(id){const s=S.sales.find(x=>x.id===id);if(!s)return;const nd=nextDue(s),sd=saldo(s);
   sheet(`<h3>Registrar pago · ${esc(s.code)}</h3><div class="mu">Saldo ${NF(sd)}${nd?` · Cuota sugerida ${NF(nd.m)}`:''}</div><label>Monto (S/)</label><input id="py-m" type="number" step="0.01" inputmode="decimal" value="${r2(nd?nd.m:sd)}"><div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="savePay('${esc(id)}')">Guardar pago</button><button onclick="closeM()">Cancelar</button></div>`)}
 function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:new Date().toISOString().slice(0,10),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
+const esSep=s=>s.est==='cuo'&&!s.ent;
 const saleSt=s=>s.est==='cuo'?(saldo(s)>0.004?'sep':(s.ent?'ent':'pag')):'ven';
 function salesList(){
   const A=mySales(),q=(F.sq||'').toLowerCase(),f=F.sv;
   const L=A.filter(s=>{const it=S.items.find(i=>i.code===s.code),k=saleSt(s);
-    if(f==='v'&&s.est==='cuo')return false;if(f==='s'&&s.est!=='cuo')return false;
+    if(f==='v'&&esSep(s))return false;if(f==='s'&&!esSep(s))return false;
     return !q||(s.code+' '+(it?it.desc+' '+it.color+' '+it.tipo:'')+' '+clientName(s.cliente)).toLowerCase().includes(q)});
   const SO={'':(a,b)=>(b.t||0)-(a.t||0),az:(a,b)=>NC(a.code,b.code),za:(a,b)=>NC(b.code,a.code),m1:(a,b)=>a.q*a.p-b.q*b.p,m2:(a,b)=>b.q*b.p-a.q*a.p,f1:(a,b)=>NC(a.d,b.d)||(a.t||0)-(b.t||0),cl:(a,b)=>NC(clientName(a.cliente)||'~',clientName(b.cliente)||'~')||NC(a.code,b.code)};
   L.sort(SO[F.ss]||SO['']);
-  const pills={ven:'<span class="pill ok">Vendida</span>',sep:'<span class="pill wait">Separada · en cuotas</span>',pag:'<span class="pill ok">Separada · pagada, por entregar</span>',ent:'<span class="pill ok">Entregada</span>'};
+  const pills={ven:'<span class="pill ok">Vendida</span>',sep:'<span class="pill wait">Separada · en cuotas</span>',pag:'<span class="pill wait">Separada · pagada, falta entregar</span>',ent:'<span class="pill ok">Vendida · entregada</span>'};
   let h=L.length?L.map(s=>{
     const it=S.items.find(i=>i.code===s.code),tot=s.q*s.p,k=s.q*(s.com||0);
     const gan=admin()&&it&&pagada(s)?tot-s.q*(costo(it)+emp(it))-k:null,cl=clientName(s.cliente),t=it?catInfo(it):null;
@@ -725,9 +726,9 @@ function salesList(){
   return h}
 function renderSales(){const e=$('#slst');if(e)e.innerHTML=salesList()}
 function vSales(){
-  const A=mySales(),nv=A.filter(s=>s.est!=='cuo').length,ns=A.length-nv;
+  const A=mySales(),nv=A.filter(s=>!esSep(s)).length,ns=A.length-nv;
   return `<button class="p big" data-a="sale">＋ Registrar venta</button><div class="row" style="margin-top:8px"><button data-a="sepsale" style="flex:1">＋ Separar pieza (cuotas)</button></div>
-  <div class="chips" style="margin-top:10px">${[['','Todas',A.length],['v','Vendidas',nv],['s','Separadas',ns]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
+  <div class="chips" style="margin-top:10px">${[['','Todas',A.length],['v','Vendidas y entregadas',nv],['s','Separadas',ns]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
   <input placeholder="Buscar código, descripción o cliente" value="${esc(F.sq)}" oninput="F.sq=this.value;renderSales()" style="margin:6px 0 8px"><select onchange="F.ss=this.value;renderSales()" style="margin-bottom:8px">${[['','Orden: más recientes'],['f1','Orden: fecha, más antiguas primero'],['az','Orden: código A → Z (0 → 9)'],['za','Orden: código Z → A (9 → 0)'],['m2','Orden: importe mayor a menor'],['m1','Orden: importe menor a mayor'],['cl','Orden: cliente A → Z']].map(o=>`<option value="${o[0]}" ${F.ss===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><div id="slst">${salesList()}</div>`;
 }
 function vCom(){
