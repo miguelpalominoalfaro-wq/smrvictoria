@@ -199,8 +199,9 @@ function libro_() {
         const datos = lr > 1 ? sh.getRange(2, 1, lr - 1, lc).getValues() : [];
         const idx = T.cols.map(c => act.indexOf(c[1]));
         const nuevo = datos.map(r => idx.map(j => j >= 0 ? r[j] : ''));
-        sh.getRange(1, 1, 1, nc).setValues([T.cols.map(c => c[1])]).setFontWeight('bold');
+        sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations(); /* las listas desplegables viejas quedan en la columna anterior: se quitan y activarEdicion las vuelve a poner */
         if (nuevo.length) sh.getRange(2, 1, nuevo.length, nc).setValues(nuevo);
+        sh.getRange(1, 1, 1, nc).setValues([T.cols.map(c => c[1])]).setFontWeight('bold');
         if (lc > nc) sh.getRange(1, nc + 1, Math.max(lr, 1), lc - nc).clearContent();
       }
     }
@@ -416,6 +417,34 @@ function alEditar_(e) {
     const iDel = T.cols.findIndex(c => c[0] === 'del') + 1;
     if (iDel >= c1 && iDel <= c1 + nc - 1) actualizarEliminados_(sh.getParent());
   }
+}
+
+/* ---------- REPARAR ORDEN DEL CATALOGO ----------
+   Úsala UNA sola vez si la hoja "Catalogo" tiene los datos en el orden viejo bajo los encabezados nuevos
+   (por ejemplo, "Aretes" aparece en la columna Fecha de registro). Es segura: si una fila ya está bien, no la toca. */
+function repararOrden() {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = libro_(), T = TABLAS.items, sh = ss.getSheetByName(T.hoja);
+    const VIEJO = ['code','tipo','num','color','marca','gama','estilo','desc','mat','stock','com','costo','foto','t','del','emb','precio','base','finish'];
+    const TIPOS = ['Aretes','Juegos','Collares','Pulseras','Anillos','Tobilleras'];
+    sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
+    const n = sh.getLastRow(), nc = T.cols.length;
+    if (n < 2) return;
+    const datos = sh.getRange(2, 1, n - 1, nc).getValues();
+    let movidas = 0, buenas = 0, dudosas = 0;
+    const nuevo = datos.map(r => {
+      if (r[0] === '') return r;
+      if (TIPOS.indexOf(String(r[2])) >= 0) { buenas++; return r; }
+      if (TIPOS.indexOf(String(r[1])) >= 0) {
+        const o = {}; VIEJO.forEach((k, i) => { o[k] = r[i]; });
+        movidas++; return T.cols.map(c => o[c[0]] === undefined ? '' : o[c[0]]);
+      }
+      dudosas++; return r;
+    });
+    sh.getRange(2, 1, nuevo.length, nc).setValues(nuevo);
+    Logger.log('Filas reordenadas: ' + movidas + ' · ya estaban bien: ' + buenas + ' · sin tocar por dudas: ' + dudosas);
+  } finally { lock.releaseLock(); }
 }
 </script>
 <script>
