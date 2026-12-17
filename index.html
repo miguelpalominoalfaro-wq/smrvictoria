@@ -168,11 +168,11 @@ const CLAVE_EQUIPO = 'PON_AQUI_TU_CLAVE_EQUIPO';  // para colaboradores: no ven 
 const CARPETA_ID   = 'PEGA_AQUI_EL_ID_DE_TU_CARPETA'; // carpeta de Drive donde se guarda todo
 
 const TABLAS = {
-  items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['base','Material base'],['finish','Acabado'],['mat','Material'],['stock','Stock comprado'],['costo','Costo'],['emb','Empaque y embalaje'],['com','Comisión por pieza'],['precio','Precio final'],['foto','Foto'],['t','t'],['del','Eliminado']]},
+  items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['reg','Fecha de registro'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['base','Material base'],['finish','Acabado'],['mat','Material'],['stock','Stock comprado'],['costo','Costo'],['emb','Empaque y embalaje'],['com','Comisión por pieza'],['precio','Precio final'],['foto','Foto'],['t','t'],['del','Eliminado']]},
   sales:   {hoja:'Ventas',   clave:'id',   cols:[['id','ID'],['d','Fecha'],['code','Código'],['q','Cantidad'],['p','Precio c/u'],['w','Vendedor'],['com','Comisión por pieza'],['ch','Canal'],['cliente','Cliente (ID)'],['paid','Comisión pagada'],['est','Estado'],['nc','N° cuotas'],['fr','Días entre cuotas'],['ad','Adelanto'],['pg','Pagos (JSON)'],['ent','Entregado'],['t','t'],['del','Eliminado']]},
   clients: {hoja:'Clientes', clave:'id',   cols:[['id','ID'],['nombre','Nombre'],['tel','Teléfono'],['ig','Instagram'],['nota','Nota'],['t','t'],['del','Eliminado']]}
 };
-const TEXTO = ['code','id','d','tel','cliente','ig','nombre','est','pg','ent'];
+const TEXTO = ['code','reg','id','d','tel','cliente','ig','nombre','est','pg','ent'];
 
 function libro_() {
   const P = PropertiesService.getScriptProperties();
@@ -205,10 +205,10 @@ function libro_() {
       }
     }
   });
-  if (P.getProperty('FMT') !== '4') {
+  if (P.getProperty('FMT') !== '5') {
     Object.keys(TABLAS).forEach(k => { const T = TABLAS[k], sh = ss.getSheetByName(T.hoja);
       T.cols.forEach((c, i) => { if (TEXTO.indexOf(c[0]) >= 0) sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat('@'); }); });
-    P.setProperty('FMT', '4');
+    P.setProperty('FMT', '5');
   }
   const s1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
@@ -583,7 +583,7 @@ function saveItem(next){
   const code=curCode();
   if(live(S.items).some(i=>i.code===code&&code!==curOld))return warn('Ese código ya existe. Cambia el número o el color.');
   const old=S.items.find(i=>i.code===curOld);
-  const o={code:code,num:parseInt($('#f-num').value)||1,tipo:$('#f-tipo').value,color:$('#f-color').value,marca:$('#f-marca').value,gama:$('#f-gama').value,estilo:$('#f-estilo').value,desc:$('#f-desc').value.trim(),base:$('#f-base').value.trim(),finish:$('#f-finish').value.trim(),mat:$('#f-finish').value.trim(),stock:+$('#f-stock').value||0,precio:+$('#f-precio').value||0,com:+$('#f-com').value||0,costo:+$('#f-costo').value||0,foto:ph,del:0};
+  const o={code:code,num:parseInt($('#f-num').value)||1,tipo:$('#f-tipo').value,color:$('#f-color').value,marca:$('#f-marca').value,gama:$('#f-gama').value,estilo:$('#f-estilo').value,desc:$('#f-desc').value.trim(),base:$('#f-base').value.trim(),finish:$('#f-finish').value.trim(),mat:$('#f-finish').value.trim(),stock:+$('#f-stock').value||0,precio:+$('#f-precio').value||0,com:+$('#f-com').value||0,costo:+$('#f-costo').value||0,foto:ph,del:0,reg:(old&&old.reg)||new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)};
   if(curOld&&curOld!==code){
     touch('items',Object.assign({},old,{del:1}));
     S.sales.forEach(s=>{if(s.code===curOld){s.code=code;touch('sales',s)}});
@@ -648,8 +648,8 @@ function delClient(id,b){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent
 
 /* ---------- vistas ---------- */
 const NC=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true,sensitivity:'base'});
-const ORD={'':(a,b)=>(b.t||0)-(a.t||0),'az':(a,b)=>NC(a.code,b.code),'za':(a,b)=>NC(b.code,a.code),'p1':(a,b)=>(+a.precio||0)-(+b.precio||0)||NC(a.code,b.code),'p2':(a,b)=>(+b.precio||0)-(+a.precio||0)||NC(a.code,b.code),'tn':(a,b)=>NC(a.tipo,b.tipo)||((+a.num||0)-(+b.num||0))||NC(a.code,b.code),'st':(a,b)=>left(b)-left(a)||NC(a.code,b.code)};
-const ordSel=(cur,fn)=>`<select onchange="${fn}" style="margin-bottom:8px"><option value="" ${cur===''?'selected':''}>Orden: más recientes</option><option value="az" ${cur==='az'?'selected':''}>Orden: código A → Z (0 → 9)</option><option value="za" ${cur==='za'?'selected':''}>Orden: código Z → A (9 → 0)</option><option value="p1" ${cur==='p1'?'selected':''}>Orden: precio menor a mayor</option><option value="p2" ${cur==='p2'?'selected':''}>Orden: precio mayor a menor</option><option value="tn" ${cur==='tn'?'selected':''}>Orden: tipo y N.º de diseño</option><option value="st" ${cur==='st'?'selected':''}>Orden: más stock primero</option></select>`;
+const ORD={'':(a,b)=>(b.t||0)-(a.t||0),'az':(a,b)=>NC(a.code,b.code),'za':(a,b)=>NC(b.code,a.code),'p1':(a,b)=>(+a.precio||0)-(+b.precio||0)||NC(a.code,b.code),'p2':(a,b)=>(+b.precio||0)-(+a.precio||0)||NC(a.code,b.code),'rg':(a,b)=>NC(b.reg||'',a.reg||'')||NC(a.code,b.code),'tn':(a,b)=>NC(a.tipo,b.tipo)||((+a.num||0)-(+b.num||0))||NC(a.code,b.code),'st':(a,b)=>left(b)-left(a)||NC(a.code,b.code)};
+const ordSel=(cur,fn)=>`<select onchange="${fn}" style="margin-bottom:8px"><option value="" ${cur===''?'selected':''}>Orden: más recientes</option><option value="az" ${cur==='az'?'selected':''}>Orden: código A → Z (0 → 9)</option><option value="za" ${cur==='za'?'selected':''}>Orden: código Z → A (9 → 0)</option><option value="p1" ${cur==='p1'?'selected':''}>Orden: precio menor a mayor</option><option value="p2" ${cur==='p2'?'selected':''}>Orden: precio mayor a menor</option><option value="rg" ${cur==='rg'?'selected':''}>Orden: fecha de registro (nuevas primero)</option><option value="tn" ${cur==='tn'?'selected':''}>Orden: tipo y N.º de diseño</option><option value="st" ${cur==='st'?'selected':''}>Orden: más stock primero</option></select>`;
 function filtered(){
   const q=F.q.toLowerCase();
   return live(S.items).filter(i=>(!F.tipo||i.tipo===F.tipo)&&(!F.gama||i.gama===F.gama)&&(!F.color||i.color===F.color)&&(!F.marca||i.marca===F.marca)&&(!F.estilo||i.estilo===F.estilo)&&(!F.stock||left(i)>0)&&(!q||(i.code+' '+i.desc+' '+i.marca+' '+i.estilo).toLowerCase().includes(q))).sort(ORD[F.so]||ORD['']);
