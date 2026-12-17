@@ -169,7 +169,7 @@ const CARPETA_ID   = 'PEGA_AQUI_EL_ID_DE_TU_CARPETA'; // carpeta de Drive donde 
 
 const TABLAS = {
   items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['reg','Fecha de registro'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['base','Material base'],['finish','Acabado'],['mat','Material'],['stock','Stock comprado'],['costo','Costo'],['emb','Empaque y embalaje'],['com','Comisión por pieza'],['precio','Precio final'],['foto','Foto'],['t','t'],['del','Eliminado']]},
-  sales:   {hoja:'Ventas',   clave:'id',   cols:[['id','ID'],['d','Fecha'],['code','Código'],['q','Cantidad'],['p','Precio c/u'],['w','Vendedor'],['com','Comisión por pieza'],['ch','Canal'],['cliente','Cliente (ID)'],['paid','Comisión pagada'],['est','Estado'],['nc','N° cuotas'],['fr','Días entre cuotas'],['ad','Adelanto'],['pg','Pagos (JSON)'],['ent','Entregado'],['t','t'],['del','Eliminado']]},
+  sales:   {hoja:'Ventas',   clave:'id',   cols:[['id','ID'],['d','Fecha'],['code','Código'],['q','Cantidad'],['p','Precio c/u'],['w','Vendedor'],['com','Comisión por pieza'],['ch','Canal'],['cliente','Cliente (ID)'],['paid','Comisión pagada'],['est','Estado'],['tv','Tipo de venta'],['nc','N° cuotas'],['fr','Días entre cuotas'],['ad','Adelanto'],['pg','Pagos (JSON)'],['ent','Entregado'],['t','t'],['del','Eliminado']]},
   clients: {hoja:'Clientes', clave:'id',   cols:[['id','ID'],['nombre','Nombre'],['tel','Teléfono'],['ig','Instagram'],['nota','Nota'],['t','t'],['del','Eliminado']]}
 };
 const TEXTO = ['code','reg','id','d','tel','cliente','ig','nombre','est','pg','ent'];
@@ -383,7 +383,7 @@ function activarEdicion() {
   lista('gama', GAMAS_); lista('estilo', ESTILOS_);
   sh.setFrozenColumns(1);
   /* Ventas y Clientes: también se editan desde la hoja; ID y t quedan bloqueados */
-  [['sales', ['id', 't', 'code']], ['clients', ['id', 't']]].forEach(par => {
+  [['sales', ['id', 't', 'code', 'tv']], ['clients', ['id', 't']]].forEach(par => {
     const TT = TABLAS[par[0]], h2 = ss.getSheetByName(TT.hoja), f2 = Math.max(h2.getMaxRows() - 1, 1);
     h2.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(p => { if (p.getDescription() === 'Victoria-bloqueo') p.remove(); });
     h2.getRange(2, 1, f2, TT.cols.length).setBackground(null);
@@ -399,7 +399,7 @@ function alEditar_(e) {
   if (!k) return;
   const T = TABLAS[k], r1 = e.range.getRow(), nr = e.range.getNumRows(), c1 = e.range.getColumn(), nc = e.range.getNumColumns();
   const iT = T.cols.findIndex(c => c[0] === 't');
-  const bloq = k === 'items' ? BLOQUEADAS : (k === 'sales' ? ['t', 'id', 'code'] : ['t', 'id']);
+  const bloq = k === 'items' ? BLOQUEADAS : (k === 'sales' ? ['t', 'id', 'code', 'tv'] : ['t', 'id']);
   if (nr === 1 && nc === 1 && r1 >= 2) {
     const nom = T.cols[c1 - 1] && T.cols[c1 - 1][0];
     if (nom && bloq.indexOf(nom) >= 0) {
@@ -541,6 +541,7 @@ async function sync(){
       }
     }
     if(admin())S.items.forEach(x=>{const cur=x.code in remEmb?remEmb[x.code]:(+x.emb||0);if(Math.abs(cur-emp(x))>0.004){x.emb=r2(emp(x));x.t=Date.now();x.dirty=1}});
+    S.sales.forEach(x=>{const v=tvOf(x);if(x.tv!==v){x.tv=v;x.t=Date.now();x.dirty=1}});
     const snap={},body={action:'push'};let any=false;
     ['items','sales','clients'].forEach(k=>{
       const d=S[k].filter(x=>x.dirty);snap[k]=d.map(x=>[x,x.t]);
@@ -704,16 +705,17 @@ function cuoBlock(s){if(s.est!=='cuo')return'';const tot=s.q*s.p,sd=saldo(s),nd=
 function openPay(id){const s=S.sales.find(x=>x.id===id);if(!s)return;const nd=nextDue(s),sd=saldo(s);
   sheet(`<h3>Registrar pago · ${esc(s.code)}</h3><div class="mu">Saldo ${NF(sd)}${nd?` · Cuota sugerida ${NF(nd.m)}`:''}</div><label>Monto (S/)</label><input id="py-m" type="number" step="0.01" inputmode="decimal" value="${r2(nd?nd.m:sd)}"><div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="savePay('${esc(id)}')">Guardar pago</button><button onclick="closeM()">Cancelar</button></div>`)}
 function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:new Date().toISOString().slice(0,10),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
+const tvOf=s=>s.est!=='cuo'?'Venta directa':s.ent?'Vendida por separación · entregada':(saldo(s)>0.004?'Separada · en cuotas':'Separada · pagada, falta entregar');
 const esSep=s=>s.est==='cuo'&&!s.ent;
 const saleSt=s=>s.est==='cuo'?(saldo(s)>0.004?'sep':(s.ent?'ent':'pag')):'ven';
 function salesList(){
   const A=mySales(),q=(F.sq||'').toLowerCase(),f=F.sv;
   const L=A.filter(s=>{const it=S.items.find(i=>i.code===s.code),k=saleSt(s);
-    if(f==='v'&&esSep(s))return false;if(f==='s'&&!esSep(s))return false;
+    if(f==='v'&&s.est==='cuo')return false;if(f==='e'&&!(s.est==='cuo'&&s.ent))return false;if(f==='s'&&!esSep(s))return false;
     return !q||(s.code+' '+(it?it.desc+' '+it.color+' '+it.tipo:'')+' '+clientName(s.cliente)).toLowerCase().includes(q)});
   const SO={'':(a,b)=>(b.t||0)-(a.t||0),az:(a,b)=>NC(a.code,b.code),za:(a,b)=>NC(b.code,a.code),m1:(a,b)=>a.q*a.p-b.q*b.p,m2:(a,b)=>b.q*b.p-a.q*a.p,f1:(a,b)=>NC(a.d,b.d)||(a.t||0)-(b.t||0),cl:(a,b)=>NC(clientName(a.cliente)||'~',clientName(b.cliente)||'~')||NC(a.code,b.code)};
   L.sort(SO[F.ss]||SO['']);
-  const pills={ven:'<span class="pill ok">Vendida</span>',sep:'<span class="pill wait">Separada · en cuotas</span>',pag:'<span class="pill wait">Separada · pagada, falta entregar</span>',ent:'<span class="pill ok">Vendida · entregada</span>'};
+  const pills={ven:'<span class="pill ok">Venta directa</span>',sep:'<span class="pill wait">Separada · en cuotas</span>',pag:'<span class="pill wait">Separada · pagada, falta entregar</span>',ent:'<span class="pill ok">Vendida por separación · entregada</span>'};
   let h=L.length?L.map(s=>{
     const it=S.items.find(i=>i.code===s.code),tot=s.q*s.p,k=s.q*(s.com||0);
     const gan=admin()&&it&&pagada(s)?tot-s.q*(costo(it)+emp(it))-k:null,cl=clientName(s.cliente),t=it?catInfo(it):null;
@@ -726,9 +728,9 @@ function salesList(){
   return h}
 function renderSales(){const e=$('#slst');if(e)e.innerHTML=salesList()}
 function vSales(){
-  const A=mySales(),nv=A.filter(s=>!esSep(s)).length,ns=A.length-nv;
+  const A=mySales(),nv=A.filter(s=>s.est!=='cuo').length,ne=A.filter(s=>s.est==='cuo'&&s.ent).length,ns=A.length-nv-ne;
   return `<button class="p big" data-a="sale">＋ Registrar venta</button><div class="row" style="margin-top:8px"><button data-a="sepsale" style="flex:1">＋ Separar pieza (cuotas)</button></div>
-  <div class="chips" style="margin-top:10px">${[['','Todas',A.length],['v','Vendidas y entregadas',nv],['s','Separadas',ns]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
+  <div class="chips" style="margin-top:10px">${[['','Todas',A.length],['s','Separadas',ns],['v','Ventas directas',nv],['e','Vendidas por separación',ne]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
   <input placeholder="Buscar código, descripción o cliente" value="${esc(F.sq)}" oninput="F.sq=this.value;renderSales()" style="margin:6px 0 8px"><select onchange="F.ss=this.value;renderSales()" style="margin-bottom:8px">${[['','Orden: más recientes'],['f1','Orden: fecha, más antiguas primero'],['az','Orden: código A → Z (0 → 9)'],['za','Orden: código Z → A (9 → 0)'],['m2','Orden: importe mayor a menor'],['m1','Orden: importe menor a mayor'],['cl','Orden: cliente A → Z']].map(o=>`<option value="${o[0]}" ${F.ss===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><div id="slst">${salesList()}</div>`;
 }
 function vCom(){
@@ -750,10 +752,13 @@ function vSum(){
   const A=admin(),rt=TYPES.map(t=>{const L=live(S.items).filter(i=>i.tipo===t.n);return L.length?`<tr><td>${t.n}</td><td class="n">${L.length}</td><td class="n">${L.reduce((a,i)=>a+left(i),0)}</td>${A?`<td class="n">${NF(L.reduce((a,i)=>a+left(i)*costo(i),0))}</td><td class="n">${NF(L.reduce((a,i)=>a+left(i)*emp(i),0))}</td>`:''}<td class="n">${NF(L.reduce((a,i)=>a+left(i)*(i.precio||0),0))}</td></tr>`:''}).join('');
   const ri=TYPES.map(t=>{const L=live(S.items).filter(i=>i.tipo===t.n);if(!L.length)return'';const c=L.reduce((a,i)=>a+i.stock*costo(i),0),e=L.reduce((a,i)=>a+i.stock*emp(i),0);return `<tr><td>${t.n}</td><td class="n">${L.reduce((a,i)=>a+i.stock,0)}</td><td class="n">${NF(c)}</td><td class="n">${NF(e)}</td><td class="n">${NF(c+e)}</td></tr>`}).join('');
   const tinv=A?`<h2>Inversión por tipo (todo lo comprado)</h2><div class="tw"><table><tr><th>Tipo</th><th class="n">Piezas</th><th class="n">Costo</th><th class="n">Empaque</th><th class="n">Total</th></tr>${ri}<tr><td><b>Total</b></td><td class="n"><b>${live(S.items).reduce((a,i)=>a+i.stock,0)}</b></td><td class="n"><b>${NF(invC)}</b></td><td class="n"><b>${NF(invE)}</b></td><td class="n"><b>${NF(inv)}</b></td></tr></table></div>`:'';
+  const grp=[['Venta directa',s=>s.est!=='cuo'],['Vendidas por separación (entregadas)',s=>s.est==='cuo'&&!!s.ent],['Separadas en curso',s=>esSep(s)]];
+  const rtv=grp.map(g=>{const L=live(S.sales).filter(g[1]);return `<tr><td>${g[0]}</td><td class="n">${L.length}</td><td class="n">${L.reduce((a,s)=>a+s.q,0)}</td><td class="n">${NF(L.reduce((a,s)=>a+s.q*s.p,0))}</td><td class="n">${NF(L.reduce((a,s)=>a+abon(s),0))}</td><td class="n">${NF(L.reduce((a,s)=>a+saldo(s),0))}</td></tr>`}).join('');
   const rc=CH.map(c=>{const L=live(S.sales).filter(s=>s.ch===c);return L.length?`<tr><td>${c}</td><td class="n">${L.reduce((a,s)=>a+s.q,0)}</td><td class="n">${NF(L.reduce((a,s)=>a+s.q*s.p,0))}</td></tr>`:''}).join('');
   const top=live(S.clients).map(c=>({n:c.nombre,t:live(S.sales).filter(s=>s.cliente===c.id).reduce((a,s)=>a+s.q*s.p,0)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t).slice(0,5).map(x=>`<tr><td>${esc(x.n)}</td><td class="n">${NF(x.t)}</td></tr>`).join('');
   return `<h2>Resumen</h2><div class="st">${admin()?st('Inversión total (costo + empaque)',NF(inv))+st('Costo de las piezas',NF(invC))+st('Empaque y embalaje',NF(invE)):''}${st('Ingresos',NF(ing))}${st('Ganancia neta',NF(gan))}${st('Comisiones por pagar',NF(pen))}${xc>0?st('Por cobrar (cuotas)',NF(xc)):''}${st('Piezas vendidas',vend)}${st('Piezas disponibles',disp)}</div>
   ${tinv}<h2>Stock disponible por tipo</h2><div class="tw"><table><tr><th>Tipo</th><th class="n">Diseños</th><th class="n">Disp.</th>${A?'<th class="n">Costo</th><th class="n">Empaque</th>':''}<th class="n">Valor final</th></tr>${rt||'<tr><td colspan="6" class="mu">Sin piezas</td></tr>'}</table></div>
+  <h2>Ventas por tipo</h2><div class="tw"><table><tr><th>Tipo</th><th class="n">Ventas</th><th class="n">Piezas</th><th class="n">Monto</th><th class="n">Cobrado</th><th class="n">Por cobrar</th></tr>${rtv}</table></div>
   <h2>Ventas por canal</h2><div class="tw"><table><tr><th>Canal</th><th class="n">Piezas</th><th class="n">Ingresos</th></tr>${rc||'<tr><td colspan="3" class="mu">Sin ventas todavía</td></tr>'}</table></div>
   <h2>Mejores clientes</h2><div class="tw"><table><tr><th>Cliente</th><th class="n">Compras</th></tr>${top||'<tr><td colspan="2" class="mu">Registra clientes en tus ventas</td></tr>'}</table></div>`;
 }
