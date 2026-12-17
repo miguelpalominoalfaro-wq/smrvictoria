@@ -168,7 +168,7 @@ const CLAVE_EQUIPO = 'PON_AQUI_TU_CLAVE_EQUIPO';  // para colaboradores: no ven 
 const CARPETA_ID   = 'PEGA_AQUI_EL_ID_DE_TU_CARPETA'; // carpeta de Drive donde se guarda todo
 
 const TABLAS = {
-  items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['mat','Material'],['stock','Stock comprado'],['com','Comisión por pieza'],['costo','Costo'],['foto','Foto'],['t','t'],['del','Eliminado'],['emb','Empaque y embalaje'],['precio','Precio final'],['base','Material base'],['finish','Acabado']]},
+  items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['base','Material base'],['finish','Acabado'],['mat','Material'],['stock','Stock comprado'],['costo','Costo'],['emb','Empaque y embalaje'],['com','Comisión por pieza'],['precio','Precio final'],['foto','Foto'],['t','t'],['del','Eliminado']]},
   sales:   {hoja:'Ventas',   clave:'id',   cols:[['id','ID'],['d','Fecha'],['code','Código'],['q','Cantidad'],['p','Precio c/u'],['w','Vendedor'],['com','Comisión por pieza'],['ch','Canal'],['cliente','Cliente (ID)'],['paid','Comisión pagada'],['est','Estado'],['nc','N° cuotas'],['fr','Días entre cuotas'],['ad','Adelanto'],['pg','Pagos (JSON)'],['ent','Entregado'],['t','t'],['del','Eliminado']]},
   clients: {hoja:'Clientes', clave:'id',   cols:[['id','ID'],['nombre','Nombre'],['tel','Teléfono'],['ig','Instagram'],['nota','Nota'],['t','t'],['del','Eliminado']]}
 };
@@ -363,6 +363,7 @@ function limpiarEliminados() {
 const BLOQUEADAS = ['code', 'tipo', 'num', 'color', 'emb', 't'];
 const GAMAS_ = ['Estándar', 'Media', 'Alta'];
 const ESTILOS_ = ['Coreano', 'Tipo Pandora', 'Clásico', 'Minimalista'];
+const CANALES_ = ['Presencial', 'Instagram', 'Facebook', 'WhatsApp', 'TikTok', 'Otro'];
 
 function activarEdicion() {
   const ss = libro_();
@@ -380,6 +381,15 @@ function activarEdicion() {
   const lista = (col, vals) => { const i = T.cols.findIndex(c => c[0] === col) + 1; sh.getRange(2, i, filas, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build()); };
   lista('gama', GAMAS_); lista('estilo', ESTILOS_);
   sh.setFrozenColumns(1);
+  /* Ventas y Clientes: también se editan desde la hoja; ID y t quedan bloqueados */
+  [['sales', ['id', 't', 'code']], ['clients', ['id', 't']]].forEach(par => {
+    const TT = TABLAS[par[0]], h2 = ss.getSheetByName(TT.hoja), f2 = Math.max(h2.getMaxRows() - 1, 1);
+    h2.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(p => { if (p.getDescription() === 'Victoria-bloqueo') p.remove(); });
+    h2.getRange(2, 1, f2, TT.cols.length).setBackground(null);
+    TT.cols.forEach((c, i) => { if (par[1].indexOf(c[0]) >= 0) { h2.getRange(2, i + 1, f2, 1).protect().setDescription('Victoria-bloqueo').setWarningOnly(true); h2.getRange(2, i + 1, f2, 1).setBackground('#eeeeee'); } });
+    h2.setFrozenColumns(1);
+    if (par[0] === 'sales') { const ic = TT.cols.findIndex(c => c[0] === 'ch') + 1; h2.getRange(2, ic, f2, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CANALES_, true).setAllowInvalid(true).build()); }
+  });
   actualizarEliminados_(ss);
 }
 
@@ -388,7 +398,7 @@ function alEditar_(e) {
   if (!k) return;
   const T = TABLAS[k], r1 = e.range.getRow(), nr = e.range.getNumRows(), c1 = e.range.getColumn(), nc = e.range.getNumColumns();
   const iT = T.cols.findIndex(c => c[0] === 't');
-  const bloq = k === 'items' ? BLOQUEADAS : ['t'];
+  const bloq = k === 'items' ? BLOQUEADAS : (k === 'sales' ? ['t', 'id', 'code'] : ['t', 'id']);
   if (nr === 1 && nc === 1 && r1 >= 2) {
     const nom = T.cols[c1 - 1] && T.cols[c1 - 1][0];
     if (nom && bloq.indexOf(nom) >= 0) {
@@ -417,7 +427,7 @@ const TD={A:[1,3],J:[6,8],C:[1,3],P:[1,3],N:[1,3],T:[1,3]};
 const COLORS=[{n:'Plateado',l:'P',h:'#C9CCD3'},{n:'Dorado',l:'D',h:'#D4AF5A'},{n:'Rosé',l:'R',h:'#D9A09A'},{n:'Bicolor',l:'B',h:'linear-gradient(90deg,#C9CCD3 50%,#D4AF5A 50%)'},{n:'Negro',l:'N',h:'#3a3a40'},{n:'Multicolor',l:'M',h:'linear-gradient(90deg,#e57373,#ffd54f,#64b5f6)'},{n:'Cobre',l:'C',h:'#B87333'},{n:'Perla / Blanco',l:'W',h:'#F4F1EA'},{n:'Azul',l:'Z',h:'#4F7FD6'},{n:'Rojo',l:'J',h:'#C0392B'},{n:'Verde',l:'V',h:'#3F8F6B'}];
 const GAMAS=['Estándar','Media','Alta'];
 const ESTILOS=['Coreano','Tipo Pandora','Clásico','Minimalista'];
-const CH=['Instagram','Facebook','WhatsApp','TikTok','Presencial','Otro'];
+const CH=['Presencial','Instagram','Facebook','WhatsApp','TikTok','Otro'];
 const BR0=['Xuping','Xuping Jingjing','Delicate','Fashion Jewelry','COB Korean Design','Fashion Jewelry S925'];
 const MAT0=['Doble baño de oro de 18K','Baño de oro de 18K','Enchape de oro de 16K','Baño de rodio (acabado plateado)','Acabado dorado','Acabado plateado','Acabado Rose (oro rosa)'];
 const BASE0=['Acero inoxidable','Aleación de cobre','Plata 925','Material no especificado'];
@@ -425,7 +435,7 @@ const KEY={items:'code',sales:'id',clients:'id'};
 const NUMS={items:['num','stock','precio','com','costo','emb','t','del'],sales:['q','p','com','paid','nc','fr','ad','t','del'],clients:['t','del']};
 let S={items:[],sales:[],clients:[],cfg:{org:14,orgQ:100,car:20,carQ:100,cajaJ:0,cajaB:0,types:{},materials:MAT0.slice(),bases:BASE0.slice()},brands:BR0.slice(),conn:{url:'',key:'',name:''},role:'admin',sheetUrl:'',catEx:{},catPub:{},catBg:'marfil'};
 let tab='items',ph='',curOld=null,comTouched=false,ready=false;
-let F={tipo:'',gama:'',color:'',marca:'',estilo:'',q:'',stock:false};
+let F={tipo:'',gama:'',color:'',marca:'',estilo:'',q:'',stock:false,sv:'',sq:'',sa:0,so:'',ss:''};
 const live=a=>a.filter(x=>!x.del);
 const admin=()=>S.role==='admin';
 const colorOf=n=>COLORS.find(c=>c.n===n)||COLORS[0];
@@ -595,7 +605,7 @@ function openSale(code,sep){
   sheet(`<h3>${sp?'Separar pieza (pago en cuotas)':'Registrar venta'}</h3><label>Pieza</label>
   <select id="s-code" onchange="saleCh()">${L.map(i=>`<option value="${esc(i.code)}" ${i.code===code?'selected':''}>${esc(i.code)} · ${esc(i.tipo)} ${esc(i.color)} (disp. ${left(i)})</option>`).join('')}</select>
   <div class="grid"><div><label>Cantidad</label><input id="s-q" type="number" min="1" value="1" inputmode="numeric" oninput="saleCh(1)"></div><div><label>Precio c/u (S/)</label><input id="s-p" type="number" step="0.01" inputmode="decimal"></div></div>
-  <div class="grid"><div><label>Canal</label><select id="s-c">${opts(CH,'Instagram')}</select></div>
+  <div class="grid"><div><label>Canal</label><select id="s-c">${opts(CH,'Presencial')}</select></div>
   <div><label>Cliente (opcional)</label><select id="s-cl"><option value="">— Sin cliente —</option>${live(S.clients).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(c=>`<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></div></div>
   <button style="margin-top:8px" data-a="newclient">＋ Cliente nuevo</button>
   ${sp?`<div class="card" style="margin-top:8px"><b>Pago en cuotas</b><div class="grid"><div><label>Adelanto hoy (S/)</label><input id="s-a" type="number" step="0.01" inputmode="decimal" value="0" oninput="saleCh(1)"></div><div><label>N.º de cuotas</label><input id="s-n" type="number" min="1" max="24" value="3" inputmode="numeric" oninput="saleCh(1)"></div></div><label>Una cuota cada</label><select id="s-f" onchange="saleCh(1)"><option value="7">Semana</option><option value="15">Quincena</option><option value="30" selected>Mes</option></select><div class="mu" id="s-cu" style="margin-top:6px"></div><p class="mu">La joya queda separada y se entrega cuando termines de pagar. Elige o crea el cliente.</p></div>`:''}
@@ -637,16 +647,19 @@ function saveClient(id,back){
 function delClient(id,b){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='¿Seguro? Toca otra vez';return}const c=S.clients.find(x=>x.id===id);c.del=1;touch('clients',c);closeM();render()}
 
 /* ---------- vistas ---------- */
+const NC=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true,sensitivity:'base'});
+const ORD={'':(a,b)=>(b.t||0)-(a.t||0),'az':(a,b)=>NC(a.code,b.code),'za':(a,b)=>NC(b.code,a.code),'p1':(a,b)=>(+a.precio||0)-(+b.precio||0)||NC(a.code,b.code),'p2':(a,b)=>(+b.precio||0)-(+a.precio||0)||NC(a.code,b.code),'tn':(a,b)=>NC(a.tipo,b.tipo)||((+a.num||0)-(+b.num||0))||NC(a.code,b.code),'st':(a,b)=>left(b)-left(a)||NC(a.code,b.code)};
+const ordSel=(cur,fn)=>`<select onchange="${fn}" style="margin-bottom:8px"><option value="" ${cur===''?'selected':''}>Orden: más recientes</option><option value="az" ${cur==='az'?'selected':''}>Orden: código A → Z (0 → 9)</option><option value="za" ${cur==='za'?'selected':''}>Orden: código Z → A (9 → 0)</option><option value="p1" ${cur==='p1'?'selected':''}>Orden: precio menor a mayor</option><option value="p2" ${cur==='p2'?'selected':''}>Orden: precio mayor a menor</option><option value="tn" ${cur==='tn'?'selected':''}>Orden: tipo y N.º de diseño</option><option value="st" ${cur==='st'?'selected':''}>Orden: más stock primero</option></select>`;
 function filtered(){
   const q=F.q.toLowerCase();
-  return live(S.items).filter(i=>(!F.tipo||i.tipo===F.tipo)&&(!F.gama||i.gama===F.gama)&&(!F.color||i.color===F.color)&&(!F.marca||i.marca===F.marca)&&(!F.estilo||i.estilo===F.estilo)&&(!F.stock||left(i)>0)&&(!q||(i.code+' '+i.desc+' '+i.marca+' '+i.estilo).toLowerCase().includes(q))).sort((a,b)=>(b.t||0)-(a.t||0));
+  return live(S.items).filter(i=>(!F.tipo||i.tipo===F.tipo)&&(!F.gama||i.gama===F.gama)&&(!F.color||i.color===F.color)&&(!F.marca||i.marca===F.marca)&&(!F.estilo||i.estilo===F.estilo)&&(!F.stock||left(i)>0)&&(!q||(i.code+' '+i.desc+' '+i.marca+' '+i.estilo).toLowerCase().includes(q))).sort(ORD[F.so]||ORD['']);
 }
 function vFilters(){
   const cnt=n=>live(S.items).filter(i=>i.tipo===n).length;
   return `<div class="chips"><button class="${F.tipo?'':'on'}" data-a="ft" data-v="">Todos (${live(S.items).length})</button>${TYPES.map(t=>`<button class="${F.tipo===t.n?'on':''}" data-a="ft" data-v="${t.n}">${t.n} (${cnt(t.n)})</button>`).join('')}</div>
   <input id="q" placeholder="Buscar código, marca o descripción" value="${esc(F.q)}" oninput="F.q=this.value;renderList()" style="margin-bottom:8px">
   <div class="fl"><select onchange="F.gama=this.value;render()">${opts(GAMAS,F.gama,'Toda gama')}</select><select onchange="F.color=this.value;render()">${opts(COLORS.map(c=>c.n),F.color,'Todo color')}</select><select onchange="F.marca=this.value;render()">${opts(brands(),F.marca,'Toda marca')}</select><select onchange="F.estilo=this.value;render()">${opts(ESTILOS,F.estilo,'Todo estilo')}</select></div>
-  <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" style="width:auto" ${F.stock?'checked':''} onchange="F.stock=this.checked;render()"> Solo con stock disponible</label>`;
+  <label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" style="width:auto" ${F.stock?'checked':''} onchange="F.stock=this.checked;render()"> Solo con stock disponible</label>${ordSel(F.so,"F.so=this.value;render()")}`;
 }
 function card(i){
   const d=left(i),c=colorOf(i.color);
@@ -662,13 +675,31 @@ function cuoBlock(s){if(s.est!=='cuo')return'';const tot=s.q*s.p,sd=saldo(s),nd=
 function openPay(id){const s=S.sales.find(x=>x.id===id);if(!s)return;const nd=nextDue(s),sd=saldo(s);
   sheet(`<h3>Registrar pago · ${esc(s.code)}</h3><div class="mu">Saldo ${NF(sd)}${nd?` · Cuota sugerida ${NF(nd.m)}`:''}</div><label>Monto (S/)</label><input id="py-m" type="number" step="0.01" inputmode="decimal" value="${r2(nd?nd.m:sd)}"><div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="savePay('${esc(id)}')">Guardar pago</button><button onclick="closeM()">Cancelar</button></div>`)}
 function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:new Date().toISOString().slice(0,10),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
-function vSales(){
-  const L=mySales();
-  return `<button class="p big" data-a="sale">＋ Registrar venta</button>`+(L.length?L.map(s=>{
+const saleSt=s=>s.est==='cuo'?(saldo(s)>0.004?'sep':(s.ent?'ent':'pag')):'ven';
+function salesList(){
+  const A=mySales(),q=(F.sq||'').toLowerCase(),f=F.sv;
+  const L=A.filter(s=>{const it=S.items.find(i=>i.code===s.code),k=saleSt(s);
+    if(f==='v'&&s.est==='cuo')return false;if(f==='s'&&s.est!=='cuo')return false;
+    return !q||(s.code+' '+(it?it.desc+' '+it.color+' '+it.tipo:'')+' '+clientName(s.cliente)).toLowerCase().includes(q)});
+  const SO={'':(a,b)=>(b.t||0)-(a.t||0),az:(a,b)=>NC(a.code,b.code),za:(a,b)=>NC(b.code,a.code),m1:(a,b)=>a.q*a.p-b.q*b.p,m2:(a,b)=>b.q*b.p-a.q*a.p,f1:(a,b)=>NC(a.d,b.d)||(a.t||0)-(b.t||0),cl:(a,b)=>NC(clientName(a.cliente)||'~',clientName(b.cliente)||'~')||NC(a.code,b.code)};
+  L.sort(SO[F.ss]||SO['']);
+  const pills={ven:'<span class="pill ok">Vendida</span>',sep:'<span class="pill wait">Separada · en cuotas</span>',pag:'<span class="pill ok">Separada · pagada, por entregar</span>',ent:'<span class="pill ok">Entregada</span>'};
+  let h=L.length?L.map(s=>{
     const it=S.items.find(i=>i.code===s.code),tot=s.q*s.p,k=s.q*(s.com||0);
-    const gan=admin()&&it&&pagada(s)?tot-s.q*(costo(it)+emp(it))-k:null,cl=clientName(s.cliente);
-    return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(s.code)} ×${s.q}</b><b>${NF(tot)}</b></div><div class="mu">${esc(s.d)} · ${esc(s.w)} · ${esc(s.ch)}${cl?' · '+esc(cl):''}</div>${cuoBlock(s)}
-    <div class="row" style="margin-top:6px;flex-wrap:wrap">${k>0?(pagada(s)?`<span class="pill ${s.paid?'ok':'wait'}">Comisión ${NF(k)} · ${s.paid?'pagada':'pendiente'}</span>`:`<span class="pill wait">Comisión ${NF(k)} · al completar el pago</span>`):''}${gan!=null?`<span class="mu">Ganancia ${NF(gan)}</span>`:''}${admin()?`<button style="margin-left:auto;padding:4px 10px" data-a="delsale" data-i="${esc(s.id)}">Eliminar</button>`:''}</div></div>`}).join(''):'<p class="mu">Aún no hay ventas registradas.</p>');
+    const gan=admin()&&it&&pagada(s)?tot-s.q*(costo(it)+emp(it))-k:null,cl=clientName(s.cliente),t=it?catInfo(it):null;
+    return `<div class="card"><div class="row" style="align-items:flex-start;gap:10px">${it&&it.foto?`<img src="${esc(it.foto)}" alt="" loading="lazy" data-a="zoom" data-u="${esc(it.foto)}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;flex:none">`:'<div class="nf" style="width:76px;height:76px;flex:none">Sin foto</div>'}
+    <div style="flex:1;min-width:0"><div class="row" style="justify-content:space-between"><b style="color:var(--ac)">${esc(s.code)} ×${s.q}</b><b>${NF(tot)}</b></div>${t?`<div>${esc(t.nom)} · ${esc(t.col)}</div><div class="mu">${esc(t.d)}</div>`:'<div class="mu">Pieza ya no está en el inventario</div>'}<div style="margin-top:4px">${pills[saleSt(s)]}</div></div></div>
+    <div class="mu" style="margin-top:6px">${esc(s.d)} · ${esc(s.w)} · ${esc(s.ch)}${cl?' · '+esc(cl):''}</div>${cuoBlock(s)}
+    <div class="row" style="margin-top:6px;flex-wrap:wrap">${k>0?(pagada(s)?`<span class="pill ${s.paid?'ok':'wait'}">Comisión ${NF(k)} · ${s.paid?'pagada':'pendiente'}</span>`:`<span class="pill wait">Comisión ${NF(k)} · al completar el pago</span>`):''}${gan!=null?`<span class="mu">Ganancia ${NF(gan)}</span>`:''}${(admin()||!s.paid)?`<button class="bad" style="margin-left:auto;padding:4px 10px" data-a="delsale" data-i="${esc(s.id)}">Anular venta</button>`:''}</div></div>`}).join(''):'<p class="mu">'+(A.length?'Ninguna venta coincide con el filtro.':'Aún no hay ventas registradas.')+'</p>';
+  if(admin()){const X=S.sales.filter(s=>s.del).sort((a,b)=>(b.t||0)-(a.t||0));
+    if(X.length)h+=`<details style="margin-top:14px"><summary class="mu">Ventas anuladas (${X.length})</summary>${X.map(s=>{const it=S.items.find(i=>i.code===s.code);return `<div class="card off"><div class="row" style="justify-content:space-between"><b>${esc(s.code)} ×${s.q}</b><span>${NF(s.q*s.p)}</span></div><div class="mu">${esc(s.d)} · ${esc(s.w)}${it?'':' · pieza eliminada'}</div><button style="margin-top:6px;padding:4px 10px" data-a="unvoid" data-i="${esc(s.id)}">Restaurar venta</button></div>`}).join('')}</details>`}
+  return h}
+function renderSales(){const e=$('#slst');if(e)e.innerHTML=salesList()}
+function vSales(){
+  const A=mySales(),nv=A.filter(s=>s.est!=='cuo').length,ns=A.length-nv;
+  return `<button class="p big" data-a="sale">＋ Registrar venta</button><div class="row" style="margin-top:8px"><button data-a="sepsale" style="flex:1">＋ Separar pieza (cuotas)</button></div>
+  <div class="chips" style="margin-top:10px">${[['','Todas',A.length],['v','Vendidas',nv],['s','Separadas',ns]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
+  <input placeholder="Buscar código, descripción o cliente" value="${esc(F.sq)}" oninput="F.sq=this.value;renderSales()" style="margin:6px 0 8px"><select onchange="F.ss=this.value;renderSales()" style="margin-bottom:8px">${[['','Orden: más recientes'],['f1','Orden: fecha, más antiguas primero'],['az','Orden: código A → Z (0 → 9)'],['za','Orden: código Z → A (9 → 0)'],['m2','Orden: importe mayor a menor'],['m1','Orden: importe menor a mayor'],['cl','Orden: cliente A → Z']].map(o=>`<option value="${o[0]}" ${F.ss===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><div id="slst">${salesList()}</div>`;
 }
 function vCom(){
   const st=n=>`<div class="card"><div class="mu">${n[0]}</div><b>${n[1]}</b></div>`;
@@ -683,14 +714,16 @@ function vClients(){
 }
 function vSum(){
   let inv=0,ing=0,gan=0,vend=0,disp=0,pen=0,xc=0;
-  live(S.items).forEach(i=>{inv+=(costo(i)+emp(i))*i.stock;disp+=left(i)});
+  let invC=0,invE=0;live(S.items).forEach(i=>{inv+=(costo(i)+emp(i))*i.stock;invC+=costo(i)*i.stock;invE+=emp(i)*i.stock;disp+=left(i)});
   live(S.sales).forEach(s=>{const it=S.items.find(i=>i.code===s.code);const t=s.q*s.p,k=s.q*(s.com||0);const ok=pagada(s);ing+=abon(s);vend+=s.q;if(!ok)xc+=saldo(s);if(it&&ok)gan+=t-s.q*(costo(it)+emp(it))-k;if(k>0&&!s.paid&&ok)pen+=k});
   const st=(l,v)=>`<div class="card"><div class="mu">${l}</div><b>${v}</b></div>`;
-  const rt=TYPES.map(t=>{const L=live(S.items).filter(i=>i.tipo===t.n);return L.length?`<tr><td>${t.n}</td><td class="n">${L.length}</td><td class="n">${L.reduce((a,i)=>a+left(i),0)}</td><td class="n">${NF(L.reduce((a,i)=>a+left(i)*(i.precio||0),0))}</td></tr>`:''}).join('');
+  const A=admin(),rt=TYPES.map(t=>{const L=live(S.items).filter(i=>i.tipo===t.n);return L.length?`<tr><td>${t.n}</td><td class="n">${L.length}</td><td class="n">${L.reduce((a,i)=>a+left(i),0)}</td>${A?`<td class="n">${NF(L.reduce((a,i)=>a+left(i)*costo(i),0))}</td><td class="n">${NF(L.reduce((a,i)=>a+left(i)*emp(i),0))}</td>`:''}<td class="n">${NF(L.reduce((a,i)=>a+left(i)*(i.precio||0),0))}</td></tr>`:''}).join('');
+  const ri=TYPES.map(t=>{const L=live(S.items).filter(i=>i.tipo===t.n);if(!L.length)return'';const c=L.reduce((a,i)=>a+i.stock*costo(i),0),e=L.reduce((a,i)=>a+i.stock*emp(i),0);return `<tr><td>${t.n}</td><td class="n">${L.reduce((a,i)=>a+i.stock,0)}</td><td class="n">${NF(c)}</td><td class="n">${NF(e)}</td><td class="n">${NF(c+e)}</td></tr>`}).join('');
+  const tinv=A?`<h2>Inversión por tipo (todo lo comprado)</h2><div class="tw"><table><tr><th>Tipo</th><th class="n">Piezas</th><th class="n">Costo</th><th class="n">Empaque</th><th class="n">Total</th></tr>${ri}<tr><td><b>Total</b></td><td class="n"><b>${live(S.items).reduce((a,i)=>a+i.stock,0)}</b></td><td class="n"><b>${NF(invC)}</b></td><td class="n"><b>${NF(invE)}</b></td><td class="n"><b>${NF(inv)}</b></td></tr></table></div>`:'';
   const rc=CH.map(c=>{const L=live(S.sales).filter(s=>s.ch===c);return L.length?`<tr><td>${c}</td><td class="n">${L.reduce((a,s)=>a+s.q,0)}</td><td class="n">${NF(L.reduce((a,s)=>a+s.q*s.p,0))}</td></tr>`:''}).join('');
   const top=live(S.clients).map(c=>({n:c.nombre,t:live(S.sales).filter(s=>s.cliente===c.id).reduce((a,s)=>a+s.q*s.p,0)})).filter(x=>x.t>0).sort((a,b)=>b.t-a.t).slice(0,5).map(x=>`<tr><td>${esc(x.n)}</td><td class="n">${NF(x.t)}</td></tr>`).join('');
-  return `<h2>Resumen</h2><div class="st">${st('Inversión (costo + empaque)',NF(inv))}${st('Ingresos',NF(ing))}${st('Ganancia neta',NF(gan))}${st('Comisiones por pagar',NF(pen))}${xc>0?st('Por cobrar (cuotas)',NF(xc)):''}${st('Piezas vendidas',vend)}${st('Piezas disponibles',disp)}</div>
-  <h2>Stock por tipo</h2><div class="tw"><table><tr><th>Tipo</th><th class="n">Diseños</th><th class="n">Disp.</th><th class="n">Valor final</th></tr>${rt||'<tr><td colspan="4" class="mu">Sin piezas</td></tr>'}</table></div>
+  return `<h2>Resumen</h2><div class="st">${admin()?st('Inversión total (costo + empaque)',NF(inv))+st('Costo de las piezas',NF(invC))+st('Empaque y embalaje',NF(invE)):''}${st('Ingresos',NF(ing))}${st('Ganancia neta',NF(gan))}${st('Comisiones por pagar',NF(pen))}${xc>0?st('Por cobrar (cuotas)',NF(xc)):''}${st('Piezas vendidas',vend)}${st('Piezas disponibles',disp)}</div>
+  ${tinv}<h2>Stock disponible por tipo</h2><div class="tw"><table><tr><th>Tipo</th><th class="n">Diseños</th><th class="n">Disp.</th>${A?'<th class="n">Costo</th><th class="n">Empaque</th>':''}<th class="n">Valor final</th></tr>${rt||'<tr><td colspan="6" class="mu">Sin piezas</td></tr>'}</table></div>
   <h2>Ventas por canal</h2><div class="tw"><table><tr><th>Canal</th><th class="n">Piezas</th><th class="n">Ingresos</th></tr>${rc||'<tr><td colspan="3" class="mu">Sin ventas todavía</td></tr>'}</table></div>
   <h2>Mejores clientes</h2><div class="tw"><table><tr><th>Cliente</th><th class="n">Compras</th></tr>${top||'<tr><td colspan="2" class="mu">Registra clientes en tus ventas</td></tr>'}</table></div>`;
 }
@@ -706,7 +739,7 @@ function vCfg(){
   <div class="row" style="margin-top:10px"><button class="p" style="flex:1" data-a="syncnow">Conectar y sincronizar</button></div></div>
   ${admin()?`<div class="card"><b>Código del script (para ti, el administrador)</b><p class="mu">Cópialo y pégalo en Google Apps Script. Los pasos están más abajo.</p><button class="p" data-a="copygs">Copiar código del script</button><textarea class="code" readonly id="gsview" style="margin-top:8px">${esc($('#gscode').textContent)}</textarea>
   <ol class="st2 mu"><li>Entra a <b>script.google.com</b> → <b>Nuevo proyecto</b>.</li><li>Borra lo que haya, pega el código y cambia las dos claves de las primeras líneas.</li><li><b>Implementar</b> → <b>Nueva implementación</b> → tipo <b>Aplicación web</b>.</li><li>“Ejecutar como”: <b>Yo</b>. “Quién tiene acceso”: <b>Cualquier persona</b>.</li><li>Autoriza los permisos y copia la <b>URL de la aplicación web</b> (termina en /exec).</li><li>Pégala arriba con tu clave de administrador y pulsa <b>Conectar y sincronizar</b>.</li></ol>
-  <p class="mu"><b>Editar rápido desde la hoja:</b> en Apps Script elige la función <b>activarEdicion</b> y pulsa <b>Ejecutar</b> (una sola vez, autoriza los permisos). Luego edita la hoja <b>Catalogo</b> directamente (precio, stock, costo, comisión, marca, gama, estilo, descripción, caja). Los cambios llegan a la app en menos de 1 minuto. Código, tipo, N.º de diseño y color están bloqueados (en gris). Las piezas nuevas y las fotos se siguen creando desde la app.</p>
+  <p class="mu"><b>Editar rápido desde la hoja (Catalogo, Ventas y Clientes):</b> en Apps Script elige la función <b>activarEdicion</b> y pulsa <b>Ejecutar</b> (una sola vez, autoriza los permisos). Luego edita la hoja <b>Catalogo</b> directamente (precio, stock, costo, comisión, marca, gama, estilo, descripción, caja). Los cambios llegan a la app en menos de 1 minuto. Código, tipo, N.º de diseño y color están bloqueados (en gris). Las piezas nuevas y las fotos se siguen creando desde la app.</p>
   <p class="mu"><b>Hoja “Eliminados”:</b> las piezas que elimines (desde la app o poniendo 1 en la columna Eliminado) se copian solas a una hoja llamada <b>Eliminados</b>, con su fecha. Para generarla ya con las que existen, ejecuta la función <b>generarEliminados</b> en Apps Script. Las piezas siguen guardadas también en Catalogo con Eliminado = 1 para que todos los equipos se enteren.</p></div>
   <div class="card"><b>Empaque</b><div class="grid">${f('Organza: precio paquete (S/)','org')}${f('Organza: unidades','orgQ')}${f('Cartoncito: precio paquete (S/)','car')}${f('Cartoncito: unidades','carQ')}</div><p class="mu">Empaque por pieza: <b id="empv">${NF(emp())}</b></p>
   <div class="grid" style="margin-top:8px">${f('Caja dorada de juego (S/ por unidad)','cajaJ')}${f('Caja dorada de brazalete (S/ por unidad)','cajaB')}</div><p class="mu">Se aplica automáticamente a los <b>juegos</b> y <b>brazaletes (pulseras)</b> de gama <b>Alta</b>, en lugar de la bolsa de organza (el cartoncito se mantiene). Las demás piezas usan organza + cartoncito. Empaque y embalaje por pieza: juego Alta <b id="empj">${NF(emp({tipo:'Juegos',gama:'Alta'}))}</b> · brazalete Alta <b id="empb">${NF(emp({tipo:'Pulseras',gama:'Alta'}))}</b></p></div>
@@ -958,7 +991,7 @@ function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.o
 
 /* ---------- acciones ---------- */
 const act={
-  new:()=>{openItem(null);$('#ph').click()},open:d=>openDetail(d.c),edit:d=>openItem(d.c),sell:d=>openSale(d.c,0),sep:d=>openSale(d.c,1),sale:()=>openSale(undefined,0),rpay:d=>openPay(d.i),
+  new:()=>{openItem(null);$('#ph').click()},open:d=>openDetail(d.c),edit:d=>openItem(d.c),sell:d=>openSale(d.c,0),sep:d=>openSale(d.c,1),sale:()=>openSale(undefined,0),sepsale:()=>openSale(undefined,1),rpay:d=>openPay(d.i),
   deliver:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Confirmas la entrega?';return}const x=S.sales.find(v=>v.id===d.i);if(!x||!pagada(x))return;x.ent=new Date().toISOString().slice(0,10);touch('sales',x);render()},
   zoom:d=>{if(d.u)zoom(d.u)},bk:bk,syncnow:()=>sync(),
   newclient:()=>openClient(null,'sale'),newclient2:()=>openClient(null),client:d=>openClient(d.i),
@@ -971,7 +1004,8 @@ const act={
   catpdf:()=>catPdf(),catprint:()=>catPrint(),
   applycom:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Seguro? Toca otra vez para aplicar';return}let n=0;live(S.items).forEach(i=>{const c=tyC(tyN(i.tipo).p).c;if((+i.com||0)!==c){i.com=c;touch('items',i);n++}});render();setSync('Comisión actualizada en '+n+' piezas')},
   cp:(d,t)=>{const i=S.items.find(x=>x.code===d.c),x=pubTexts(i)[+d.n],o=t.textContent;const ok=()=>{t.textContent='¡Copiado!';setTimeout(()=>t.textContent=o,1500)};(navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(ok,()=>{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()})},
-  delsale:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Seguro?';return}const s=S.sales.find(x=>x.id===d.i);s.del=1;touch('sales',s);render()},
+  delsale:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Anular? Toca otra vez';return}const s=S.sales.find(x=>x.id===d.i);s.del=1;touch('sales',s);render()},
+  unvoid:(d,t)=>{const s=S.sales.find(x=>x.id===d.i),it=S.items.find(x=>x.code===s.code);if(!it||it.del)return setSync('No se puede restaurar: la pieza ya no está en el inventario');if(s.q>left(it))return setSync('No se puede restaurar: ya no hay stock suficiente de '+s.code);s.del=0;touch('sales',s);render()},
   pay:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Confirmas? Toca otra vez';return}live(S.sales).filter(s=>s.w===d.w&&(s.com||0)>0&&!s.paid).forEach(s=>{s.paid=1;touch('sales',s)});render()},
   addbrand:()=>{const v=$('#nb').value.trim();if(!v||brands().includes(v))return;S.brands=brands().concat(v);persist();render()},
   rmbrand:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Quitar? Toca otra vez';return}S.brands=brands().filter(b=>b!==d.b);persist();render()},
