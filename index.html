@@ -168,7 +168,7 @@ const CLAVE_EQUIPO = 'PON_AQUI_TU_CLAVE_EQUIPO';  // para colaboradores: no ven 
 const CARPETA_ID   = 'PEGA_AQUI_EL_ID_DE_TU_CARPETA'; // carpeta de Drive donde se guarda todo
 
 const TABLAS = {
-  items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['reg','Fecha de registro'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['base','Material base'],['finish','Acabado'],['mat','Material'],['stock','Stock comprado'],['costo','Costo'],['emb','Empaque y embalaje'],['com','Comisión por pieza'],['precio','Precio final'],['foto','Foto'],['t','t'],['del','Eliminado']]},
+  items:   {hoja:'Catalogo', clave:'code', cols:[['code','Código'],['reg','Fecha de registro'],['tipo','Tipo'],['num','N° diseño'],['color','Color'],['marca','Marca'],['gama','Gama'],['estilo','Estilo'],['desc','Descripción'],['base','Material base'],['finish','Acabado'],['mat','Material'],['stock','Stock comprado'],['costo','Costo'],['emb','Empaque y embalaje'],['com','Comisión por pieza'],['precio','Precio final'],['web','En catálogo online'],['foto','Foto'],['t','t'],['del','Eliminado']]},
   sales:   {hoja:'Ventas',   clave:'id',   cols:[['id','ID'],['d','Fecha'],['code','Código'],['q','Cantidad'],['p','Precio c/u'],['w','Vendedor'],['com','Comisión por pieza'],['ch','Canal'],['cliente','Cliente (ID)'],['paid','Comisión pagada'],['est','Estado'],['tv','Tipo de venta'],['nc','N° cuotas'],['fr','Días entre cuotas'],['ad','Adelanto'],['pg','Pagos (JSON)'],['ent','Entregado'],['t','t'],['del','Eliminado']]},
   clients: {hoja:'Clientes', clave:'id',   cols:[['id','ID'],['nombre','Nombre'],['tel','Teléfono'],['ig','Instagram'],['nota','Nota'],['t','t'],['del','Eliminado']]}
 };
@@ -218,7 +218,28 @@ function libro_() {
 
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function doGet() { return json_({ok: true, mensaje: 'Victoria Joyería está activo'}); }
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'catalogo') return catalogoPublico_();
+  return json_({ok: true, mensaje: 'Victoria Joyería está activo'});
+}
+
+/* Catálogo en línea: devuelve SOLO piezas aprobadas, con foto y stock. Sin costos, comisiones, marcas ni cantidades. No necesita clave. */
+function catalogoPublico_() {
+  const salida = t => ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.JSON);
+  try { const c = CacheService.getScriptCache().get('catpub'); if (c) return salida(c); } catch (e) {}
+  const ss = libro_(), items = leer_(ss, 'items', 'admin'), ventas = leer_(ss, 'sales', 'admin');
+  const vend = {};
+  ventas.forEach(v => { if (String(v.del) === '1' || v.del === true) return; vend[v.code] = (vend[v.code] || 0) + (+v.q || 0); });
+  const marcas = ['Xuping', 'Jingjing'];
+  items.forEach(i => { if (i.marca) marcas.push(String(i.marca)); });
+  const rx = new RegExp('\\b(' + marcas.sort((a, b) => b.length - a.length).map(m => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'ig');
+  const limpio = t => String(t || '').replace(rx, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,])/g, '$1').replace(/^[\s·\-–,]+|[\s·\-–,]+$/g, '').trim();
+  const lista = items.filter(i => i.foto && String(i.del) !== '1' && i.del !== true && i.web === 'Sí' && (+i.stock || 0) - (vend[i.code] || 0) > 0)
+    .map(i => ({code: i.code, tipo: i.tipo, num: i.num, color: i.color, desc: limpio(i.desc), finish: limpio(i.finish || i.mat), precio: i.precio, foto: i.foto}));
+  const txt = JSON.stringify({ok: true, t: Date.now(), items: lista});
+  try { CacheService.getScriptCache().put('catpub', txt, 20); } catch (e) {}
+  return salida(txt);
+}
 
 function doPost(e) {
   try {
@@ -361,7 +382,7 @@ function limpiarEliminados() {
    Ejecuta UNA SOLA VEZ la función activarEdicion (menú superior de Apps Script → elegir activarEdicion → Ejecutar).
    Después puedes editar la hoja "Catalogo" directamente y la app recoge los cambios en menos de 1 minuto.
    Las columnas Código, Tipo, N° diseño y Color quedan bloqueadas (si las tocas, se restauran). */
-const BLOQUEADAS = ['code', 'tipo', 'num', 'color', 'emb', 't'];
+const BLOQUEADAS = ['code', 'tipo', 'num', 'color', 'emb', 'web', 't'];
 const GAMAS_ = ['Estándar', 'Media', 'Alta'];
 const ESTILOS_ = ['Coreano', 'Tipo Pandora', 'Clásico', 'Minimalista'];
 const CANALES_ = ['Presencial', 'Instagram', 'Facebook', 'WhatsApp', 'TikTok', 'Otro'];
@@ -541,6 +562,7 @@ async function sync(){
       }
     }
     if(admin())S.items.forEach(x=>{const cur=x.code in remEmb?remEmb[x.code]:(+x.emb||0);if(Math.abs(cur-emp(x))>0.004){x.emb=r2(emp(x));x.t=Date.now();x.dirty=1}});
+    if(admin())S.items.forEach(x=>{const w=catWeb(x);if(x.web!==w){x.web=w;x.t=Date.now();x.dirty=1}});
     S.sales.forEach(x=>{const v=tvOf(x);if(x.tv!==v){x.tv=v;x.t=Date.now();x.dirty=1}});
     const snap={},body={action:'push'};let any=false;
     ['items','sales','clients'].forEach(k=>{
@@ -706,6 +728,83 @@ function openPay(id){const s=S.sales.find(x=>x.id===id);if(!s)return;const nd=ne
   sheet(`<h3>Registrar pago · ${esc(s.code)}</h3><div class="mu">Saldo ${NF(sd)}${nd?` · Cuota sugerida ${NF(nd.m)}`:''}</div><label>Monto (S/)</label><input id="py-m" type="number" step="0.01" inputmode="decimal" value="${r2(nd?nd.m:sd)}"><div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="savePay('${esc(id)}')">Guardar pago</button><button onclick="closeM()">Cancelar</button></div>`)}
 function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:new Date().toISOString().slice(0,10),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
 const tvOf=s=>s.est!=='cuo'?'Venta directa':s.ent?'Vendida por separación · entregada':(saldo(s)>0.004?'Separada · en cuotas':'Separada · pagada, falta entregar');
+/* ---------- catálogo en línea (página pública para clientas) ---------- */
+const PUBU=(()=>{try{const c=new URLSearchParams(location.search).get('c')||'';return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c)?c:''}catch(e){return ''}})();
+const WA_NUM='51950361519';
+function ensureFonts(){
+  if($('#pf'))return;
+  const FF=[['Cormorant Garamond',500,'normal','CG5'],['Cormorant Garamond',600,'normal','CG6'],['Cormorant Garamond',500,'italic','CGI'],['Montserrat',400,'normal','MS4'],['Montserrat',600,'normal','MS6'],['Bodoni Moda',500,'normal','BM5']],st=document.createElement('style');
+  st.id='pf';st.textContent=FF.map(f=>`@font-face{font-family:"${f[0]}";font-weight:${f[1]};font-style:${f[2]};font-display:swap;src:url(data:font/ttf;base64,${FONTS[f[3]]}) format("truetype")}`).join('');document.head.appendChild(st);
+}
+const PUBCSS=`
+html{scroll-behavior:smooth}
+body.pubw{margin:0;background:#F2EDE4;color:#0A0A0C;font:400 14px/1.5 Montserrat,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body.pubw *{box-sizing:border-box}
+#pubw{max-width:1080px;margin:0 auto;padding:0 16px 40px}
+.pw-top{display:flex;flex-direction:column;align-items:center;padding:28px 0 8px;text-align:center}
+.pw-top svg{height:74px;width:auto;display:block}
+.pw-top b{display:block;margin-top:10px;font:600 26px/1 "Cormorant Garamond",serif;letter-spacing:.2em;padding-left:.2em}
+.pw-top span{display:block;margin-top:6px;font:400 9px/1 Montserrat,sans-serif;letter-spacing:.34em;padding-left:.34em;color:#8A6A24}
+.pw-lema{margin:14px 0 4px;text-align:center;font:italic 500 21px/1.2 "Cormorant Garamond",serif}
+.pw-sub{text-align:center;color:#6E645A;font-size:12px;margin:0 0 14px}
+.pw-bar{position:sticky;top:0;z-index:5;background:#F2EDE4;padding:8px 0 10px;border-bottom:1px solid #DDD0B8}
+.pw-ch{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.pw-ch::-webkit-scrollbar{display:none}
+.pw-ch button{flex:none;border:1px solid #C4A870;background:transparent;color:#0A0A0C;font:500 12px Montserrat,sans-serif;letter-spacing:.06em;padding:7px 14px;border-radius:99px;cursor:pointer}
+.pw-ch button.on{background:#0A0A0C;color:#F2EDE4;border-color:#0A0A0C}
+.pw-q{width:100%;border:1px solid #DDD0B8;background:#fff;border-radius:10px;padding:9px 12px;font:400 14px Montserrat,sans-serif;color:#0A0A0C}
+.pw-h{margin:26px 0 4px;font:500 34px/1.1 "Bodoni Moda",serif}
+.pw-f{margin:0 0 12px;font:italic 500 17px "Cormorant Garamond",serif;color:#6E645A}
+.pw-g{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:720px){.pw-g{grid-template-columns:repeat(3,1fr);gap:16px}}
+@media(min-width:1020px){.pw-g{grid-template-columns:repeat(4,1fr)}}
+.pc{background:#fff;border:1px solid #E6DCC8;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.pi{aspect-ratio:1/1;background:#E9E6E1;overflow:hidden}
+.pi img{width:100%;height:100%;object-fit:cover;display:block}
+.pb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.pr{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.pk{font:400 10px Montserrat,sans-serif;letter-spacing:.14em;color:#6E645A}
+.pp{font:600 14px Montserrat,sans-serif;color:#8A6A24;white-space:nowrap}
+.pc h3{margin:2px 0 0;font:600 17px/1.15 "Cormorant Garamond",serif}
+.pc p{margin:0;font-size:11.5px;line-height:1.4;color:#6E645A}
+.pc small{margin-top:auto;padding-top:6px;font:500 10px Montserrat,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8A6A24}
+.wa{display:block;margin-top:8px;text-align:center;background:#0A0A0C;color:#F2EDE4;text-decoration:none;font:500 12px Montserrat,sans-serif;letter-spacing:.05em;padding:9px 8px;border-radius:10px}
+.pw-empty{text-align:center;color:#6E645A;padding:40px 10px}
+.pw-ft{margin-top:34px;padding-top:22px;border-top:1px solid #DDD0B8;text-align:center;color:#6E645A;font-size:12px;line-height:1.7}
+.pw-ft b{display:block;color:#0A0A0C;font:italic 500 18px "Cormorant Garamond",serif;margin-bottom:4px}
+.pw-up{margin-top:10px;font-size:10px;color:#9A8F80}
+`;
+function startPublic(){
+  ensureFonts();
+  document.title='Victoria Joyería · Catálogo';
+  document.body.className='pubw';
+  const sty=document.createElement('style');sty.textContent=PUBCSS;document.head.appendChild(sty);
+  const logo=`<svg viewBox="0 0 84 100"><path d="M38.5 7H0V100H84V7H45.5" fill="none" stroke="#0A0A0C" stroke-width="1.2"/><path d="M42 0L49 7L42 14L35 7Z M35 7H49" fill="none" stroke="#C9A24B" stroke-width="1.5"/><text x="42" y="78.5" text-anchor="middle" font-family="Bodoni Moda,serif" font-weight="500" font-size="64" fill="#0A0A0C">V</text></svg>`;
+  document.body.innerHTML=`<div id="pubw"><div class="pw-top">${logo}<b>VICTORIA</b><span>JOYERÍA</span></div><div class="pw-lema">${LEMA}</div><p class="pw-sub">Catálogo en línea · solo piezas disponibles</p>
+  <div class="pw-bar"><div class="pw-ch" id="pw-ch"></div><input class="pw-q" id="pw-q" placeholder="Buscar por código o descripción"></div><div id="pw-b"><p class="pw-empty">Cargando catálogo…</p></div>
+  <div class="pw-ft"><b>${LEMA}</b>${esc(FOOTS.a)}<br>${esc(FOOT2)}<br>${esc(CONTACT)}<div class="pw-up" id="pw-up"></div></div></div>`;
+  let data=null,tp='',q='';
+  const okImg=u=>/^https:\/\/(drive\.google\.com|lh3\.googleusercontent\.com)\//.test(u||'');
+  const card=i=>{const t=catInfo(i),msg=`Hola Victoria Joyería, me interesa el código ${i.code} (${t.nom} ${t.col}). ¿Está disponible?`;
+    return `<article class="pc"><div class="pi">${okImg(i.foto)?`<img loading="lazy" src="${esc(i.foto)}" alt="" onerror="this.style.display='none'">`:''}</div><div class="pb"><div class="pr"><span class="pk">${esc(i.code)}</span><b class="pp">${esc(t.pr)}</b></div><h3>${esc(t.nom)} · ${esc(t.col)}</h3>${t.d?`<p>${esc(t.d)}</p>`:''}${t.m?`<p>${esc(t.m)}</p>`:''}<small>Stock limitado</small><a class="wa" target="_blank" rel="noopener" href="https://wa.me/${WA_NUM}?text=${encodeURIComponent(msg)}">Pedir por WhatsApp</a></div></article>`};
+  const draw=()=>{
+    if(!data)return;
+    const L=data.items.slice().sort((a,b)=>TYPES.findIndex(x=>x.n===a.tipo)-TYPES.findIndex(x=>x.n===b.tipo)||(+a.num||0)-(+b.num||0)||NC(a.code,b.code));
+    const tipos=TYPES.filter(t=>L.some(i=>i.tipo===t.n));
+    if(tp&&!tipos.some(t=>t.n===tp))tp='';
+    $('#pw-ch').innerHTML=[['','Todo']].concat(tipos.map(t=>[t.n,t.n])).map(c=>`<button class="${tp===c[0]?'on':''}" data-t="${esc(c[0])}">${esc(c[1])}</button>`).join('');
+    const ql=q.toLowerCase(),F2=L.filter(i=>(!tp||i.tipo===tp)&&(!ql||(i.code+' '+i.desc+' '+i.color+' '+i.tipo).toLowerCase().includes(ql)));
+    $('#pw-b').innerHTML=F2.length?tipos.filter(t=>F2.some(i=>i.tipo===t.n)).map(t=>`<h2 class="pw-h">${esc(t.n)}</h2><p class="pw-f">${esc(FRASES[t.n]||'')}</p><div class="pw-g">${F2.filter(i=>i.tipo===t.n).map(card).join('')}</div>`).join(''):'<p class="pw-empty">No hay piezas que coincidan. Escríbenos por WhatsApp y te ayudamos.</p>';
+    $('#pw-up').textContent='Actualizado '+new Date(data.t||Date.now()).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
+  };
+  $('#pw-ch').onclick=e=>{const b=e.target.closest('button');if(b){tp=b.dataset.t;draw()}};
+  $('#pw-q').oninput=e=>{q=e.target.value;draw()};
+  const load=async()=>{try{const r=await fetch(PUBU+'?action=catalogo&_='+Date.now()),j=await r.json();if(j&&j.items){data=j;draw()}else throw 0}catch(e){if(!data)$('#pw-b').innerHTML='<p class="pw-empty">No pudimos cargar el catálogo ahora. Intenta de nuevo en un momento o escríbenos por WhatsApp.</p>'}};
+  load();setInterval(load,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+}
+const webLink=()=>S.conn.url?location.origin+location.pathname+'?c='+encodeURIComponent(S.conn.url):'';
+const catWeb=i=>(!i.del&&i.foto&&!S.catEx[i.code])?'Sí':'No';
+
 const esSep=s=>s.est==='cuo'&&!s.ent;
 const saleSt=s=>s.est==='cuo'?(saldo(s)>0.004?'sep':(s.ent?'ent':'pag')):'ven';
 function salesList(){
@@ -811,9 +910,11 @@ const PN=['Clásica','Cercana','Corta y directa','Cariñosa','Stock limitado'];
 function vPub(){
   const sub=admin()?`<div class="chips"><button class="${F.ps==='cat'?'':'on'}" data-a="ps" data-v="">Textos para redes</button><button class="${F.ps==='cat'?'on':''}" data-a="ps" data-v="cat">Catálogo PDF</button></div>`:'';
   if(admin()&&F.ps==='cat')return sub+vCat();
+  const wl=admin()&&S.conn.url?webLink():'';
+  const webCard=wl?`<div class="card"><b>Catálogo en línea</b><p class="mu" style="margin:4px 0 8px">Un enlace para tus clientas: muestra las piezas aprobadas (pestaña Catálogo PDF) que tengan stock, con precio y botón de WhatsApp. Se actualiza solo cuando registras ventas. No muestra costos ni marcas.</p><input readonly value="${esc(wl)}" onclick="this.select()" style="margin-bottom:8px"><div class="row" style="flex-wrap:wrap;gap:8px"><button class="p" data-a="cpweb">Copiar enlace</button><a href="${esc(wl)}" target="_blank" rel="noopener"><button>Ver como cliente</button></a><a href="https://wa.me/?text=${encodeURIComponent('Mira nuestro catálogo actualizado 💎 '+wl)}" target="_blank" rel="noopener"><button>Compartir por WhatsApp</button></a></div></div>`:'';
   const q=(F.pq||'').toLowerCase();
   const L=live(S.items).filter(i=>left(i)>0&&(!q||(i.code+' '+i.desc).toLowerCase().includes(q))).sort((a,b)=>a.code.localeCompare(b.code));
-  return sub+`<h2>Publicar en redes</h2><p class="mu">Cinco propuestas de texto por pieza, con su código y la entrega en Huancayo (delivery y envíos por WhatsApp). Toca “Copiar” y pégalo en Instagram, Facebook o WhatsApp. Solo se muestran piezas con stock.</p>
+  return sub+webCard+`<h2>Publicar en redes</h2><p class="mu">Cinco propuestas de texto por pieza, con su código y la entrega en Huancayo (delivery y envíos por WhatsApp). Toca “Copiar” y pégalo en Instagram, Facebook o WhatsApp. Solo se muestran piezas con stock.</p>
   <input placeholder="Buscar código o descripción" value="${esc(F.pq||'')}" oninput="F.pq=this.value;$('#pl').innerHTML=pubList()" style="margin-bottom:8px"><div id="pl">${pubList()}</div>`;
 }
 function pubList(){
@@ -873,7 +974,7 @@ function vCat(){
   return `<h2>Catálogo PDF</h2><label>Texto de entrega al pie de cada hoja</label><select onchange="S.catFoot=this.value;persist()">${Object.keys(FOOTS).map(k=>`<option value="${k}" ${k===(S.catFoot||'a')?'selected':''}>${esc(FOOTS[k])}</option>`).join('')}</select><label>Color de fondo de las hojas (colores de tu marca)</label><select onchange="S.catBg=this.value;persist();renderCat()">${Object.keys(THEMES).map(k=>`<option value="${k}" ${k===th?'selected':''}>${THEMES[k].n}</option>`).join('')}</select><p class="mu">Revisa las piezas antes de generarlo. Entran las que tienen stock y foto. Las que ya salieron en un catálogo anterior y se vendieron aparecen con la etiqueta “VENDIDO”; las agotadas que nunca se publicaron y las sin foto quedan fuera solas. Desmarca “Incluir” en las que aún no tienen la foto final editada. Toca la foto para verla grande; con “Cambiar foto” subes la editada.</p><div id="cv">${catView()}</div>`;
 }
 function renderCat(){const e=$('#cv');if(e)e.innerHTML=catView()}
-function catTog(code,on){if(on)delete S.catEx[code];else S.catEx[code]=1;persist();renderCat()}
+function catTog(code,on){if(on)delete S.catEx[code];else S.catEx[code]=1;persist();renderCat();schedSync()}
 function catView(){
   const A=catAll(),f=F.cf||'';
   const isOut=i=>catPubd(i)&&!!i.foto&&!!S.catEx[i.code],isNof=i=>left(i)>0&&!i.foto,isSold=i=>left(i)<=0;
@@ -1030,7 +1131,8 @@ const act={
   ft:d=>{F.tipo=d.v;render()},
   ps:d=>{F.ps=d.v;render()},cf:d=>{F.cf=d.v;renderCat()},
   catall:()=>{S.catEx={};persist();renderCat()},
-  catnone:()=>{S.catEx={};live(S.items).forEach(i=>{S.catEx[i.code]=1});persist();renderCat()},
+  cpweb:()=>{const u=webLink();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>setSync('Enlace copiado'),()=>{prompt('Copia este enlace:',u)})},
+  catnone:()=>{S.catEx={};live(S.items).forEach(i=>{S.catEx[i.code]=1});persist();renderCat();schedSync()},
   catpdf:()=>catPdf(),catprint:()=>catPrint(),
   applycom:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Seguro? Toca otra vez para aplicar';return}let n=0;live(S.items).forEach(i=>{const c=tyC(tyN(i.tipo).p).c;if((+i.com||0)!==c){i.com=c;touch('items',i);n++}});render();setSync('Comisión actualizada en '+n+' piezas')},
   cp:(d,t)=>{const i=S.items.find(x=>x.code===d.c),x=pubTexts(i)[+d.n],o=t.textContent;const ok=()=>{t.textContent='¡Copiado!';setTimeout(()=>t.textContent=o,1500)};(navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(ok,()=>{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()})},
@@ -1060,6 +1162,7 @@ function render(){
   $('#v').innerHTML=({items:vItems,pub:vPub,sales:vSales,clients:vClients,com:vCom,sum:vSum,cfg:vCfg})[tab]();
 }
 (async()=>{
+  if(PUBU){startPublic();return}
   const x=await idbGet('S');
   if(x&&x.items)S=Object.assign(S,x);
   if(S.cfg.cajaJ==null)S.cfg.cajaJ=0;if(S.cfg.cajaB==null)S.cfg.cajaB=0;if(!S.catEx)S.catEx={};if(!S.catPub)S.catPub={};if(!Array.isArray(S.cfg.materials))S.cfg.materials=MAT0.slice();if(!Array.isArray(S.cfg.bases))S.cfg.bases=BASE0.slice();S.items.forEach(i=>{if(!i.finish&&i.mat)i.finish=i.mat;});
