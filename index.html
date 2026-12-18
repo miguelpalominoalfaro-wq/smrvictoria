@@ -512,6 +512,8 @@ const brands=()=>BR0.concat(S.brands.filter(x=>!BR0.includes(x)));
 const materials=()=>Array.isArray(S.cfg.materials)?S.cfg.materials:MAT0.slice();
 const bases=()=>Array.isArray(S.cfg.bases)?S.cfg.bases:BASE0.slice();
 function updateMaterial(i,v){const a=materials().slice(),old=a[i],val=String(v||'').trim();if(!old)return;if(!val){setSync('El material no puede quedar vacío');render();return}if(a.some((x,j)=>j!==i&&x.toLowerCase()===val.toLowerCase())){setSync('Ese acabado ya existe');render();return}a[i]=val;S.cfg.materials=a;persist();setSync('Lista de materiales actualizada');const f=$('#f-mat');if(f){const cur=f.value;const dl=$('#mats');if(dl)dl.innerHTML=a.map(x=>`<option value="${esc(x)}">`).join('');f.value=cur}}
+const hoyL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const teamNames=()=>{const me=(S.conn.name||'').toLowerCase(),set={};(S.cfg.team||[]).concat(S.sales.map(s=>s.w)).forEach(n=>{n=String(n||'').trim();if(n&&n.toLowerCase()!==me&&n!=='Administrador')set[n.toLowerCase()]=n});return Object.values(set).sort((a,b)=>NC(a,b))};
 const myName=()=>S.conn.name||(admin()?'Administrador':'Colaborador');
 const pad=n=>String(n).padStart(3,'0');
 const nextNum=p=>Math.max(0,...live(S.items).filter(i=>i.code.startsWith(p+'-')).map(i=>parseInt(i.code.split('-')[1])||0))+1;
@@ -661,17 +663,20 @@ function openSale(code,sep){
   <div><label>Cliente (opcional)</label><select id="s-cl"><option value="">— Sin cliente —</option>${live(S.clients).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(c=>`<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></div></div>
   <button style="margin-top:8px" data-a="newclient">＋ Cliente nuevo</button>
   ${sp?`<div class="card" style="margin-top:8px"><b>Pago en cuotas</b><div class="grid"><div><label>Adelanto hoy (S/)</label><input id="s-a" type="number" step="0.01" inputmode="decimal" value="0" oninput="saleCh(1)"></div><div><label>N.º de cuotas</label><input id="s-n" type="number" min="1" max="24" value="3" inputmode="numeric" oninput="saleCh(1)"></div></div><label>Una cuota cada</label><select id="s-f" onchange="saleCh(1)"><option value="7">Semana</option><option value="15">Quincena</option><option value="30" selected>Mes</option></select><div class="mu" id="s-cu" style="margin-top:6px"></div><p class="mu">La joya queda separada y se entrega cuando termines de pagar. Elige o crea el cliente.</p></div>`:''}
+  ${admin()?`<label style="margin-top:8px">Vendedor (quién hace esta venta)</label><select id="s-w" onchange="saleW(this)" style="width:100%"><option value="${esc(myName())}">Yo · ${esc(myName())}</option>${teamNames().map(n=>`<option value="${esc(n)}">${esc(n)} (colaborador)</option>`).join('')}<option value="__new">＋ Otro colaborador…</option></select><div class="mu" style="font-size:12px">Si eliges a un colaborador, la venta le aparece a él y se le calcula su comisión. El nombre debe ser igual al que él tiene en Ajustes.</div>`:''}
   <div class="mu" id="s-com" style="margin-top:8px"></div>
   <div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="saveSale()">${sp?'Guardar separado':'Guardar venta'}</button><button onclick="closeM()">Cancelar</button></div>`);
   saleCh();
 }
-function saleCh(k){const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return;if(!k)$('#s-p').value=i.precio||'';const c=admin()?0:(+i.com||0)*(+$('#s-q').value||1);$('#s-com').textContent=(i.precio?'':'Esta pieza no tiene precio final: escríbelo aquí o defínelo en Editar. ')+((!admin()&&c>0)?'Tu comisión por esta venta: '+NF(c):'');const cu=$('#s-cu');if(cu){const t=(+$('#s-q').value||1)*(+$('#s-p').value||0),a=+$('#s-a').value||0,n=Math.max(1,+$('#s-n').value||1);cu.textContent=t>0?`Total ${NF(t)} · Adelanto ${NF(a)} · ${n} cuotas de ${NF(Math.max(0,t-a)/n)}`:''}}
+function saleW(el){if(el.value==='__new'){const n=(prompt('Nombre del colaborador (igual a como lo escribió en sus Ajustes):')||'').trim();if(!n){el.value=el.options[0].value;return}S.cfg.team=(S.cfg.team||[]).concat(n);persist();const o=document.createElement('option');o.value=n;o.textContent=n+' (colaborador)';el.insertBefore(o,el.lastElementChild);el.value=n}saleCh(1)}
+const ventW=()=>{const e=$('#s-w');return admin()&&e&&e.value&&e.value!=='__new'?e.value:myName()};
+function saleCh(k){const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return;if(!k)$('#s-p').value=i.precio||'';const asg=ventW()!==myName()||!admin(),c=asg?(+i.com||0)*(+$('#s-q').value||1):0;$('#s-com').textContent=(i.precio?'':'Esta pieza no tiene precio final: escríbelo aquí o defínelo en Editar. ')+((c>0)?(admin()?'Comisión para '+ventW()+': ':'Tu comisión por esta venta: ')+NF(c):'');const cu=$('#s-cu');if(cu){const t=(+$('#s-q').value||1)*(+$('#s-p').value||0),a=+$('#s-a').value||0,n=Math.max(1,+$('#s-n').value||1);cu.textContent=t>0?`Total ${NF(t)} · Adelanto ${NF(a)} · ${n} cuotas de ${NF(Math.max(0,t-a)/n)}`:''}}
 function saveSale(){
   const i=S.items.find(x=>x.code===$('#s-code').value);if(!i)return warn('Elige una pieza');
   const q=+$('#s-q').value||0,p=Math.round((+$('#s-p').value||0)*100)/100;
   if(q<1)return warn('Cantidad inválida');if(q>left(i))return warn('Solo quedan '+left(i)+' disponibles');
   if(p<=0)return warn('Escribe el precio de venta');
-  const hoy=new Date().toISOString().slice(0,10),rec={id:uid('v'),d:hoy,code:i.code,q:q,p:p,w:myName(),com:admin()?0:(+i.com||0),ch:$('#s-c').value,cliente:$('#s-cl').value,paid:0,del:0,est:'',nc:'',fr:'',ad:'',pg:'',ent:''};
+  const hoy=hoyL(),rec={id:uid('v'),d:hoy,code:i.code,q:q,p:p,w:ventW(),com:(admin()&&ventW()===myName())?0:(+i.com||0),ch:$('#s-c').value,cliente:$('#s-cl').value,paid:0,del:0,est:'',nc:'',fr:'',ad:'',pg:'',ent:''};
   if(sepMode){const a=Math.round((+$('#s-a').value||0)*100)/100,n=Math.round(+$('#s-n').value||0);if(!rec.cliente)return warn('Elige o crea el cliente para separar');if(a<0||a>q*p)return warn('El adelanto no puede pasar del total');if(n<1||n>24)return warn('Las cuotas van de 1 a 24');Object.assign(rec,{est:'cuo',nc:n,fr:+$('#s-f').value,ad:a,pg:JSON.stringify(a>0?[{d:hoy,m:a,w:myName()}]:[])})}
   touch('sales',rec);
   closeM();tab='sales';render();
@@ -721,12 +726,12 @@ function list(){const L=filtered();return L.length?'<div class="cat">'+L.map(car
 function renderList(){const l=$('#lst');if(l)l.innerHTML=list()}
 function vItems(){return (admin()?'<button class="p big" data-a="new">＋ Nueva pieza (foto)</button>':'')+vFilters()+`<div id="lst">${list()}</div>`}
 const mySales=()=>live(S.sales).filter(s=>admin()||s.w===myName()).sort((a,b)=>b.t-a.t);
-function cuoBlock(s){if(s.est!=='cuo')return'';const tot=s.q*s.p,sd=saldo(s),nd=nextDue(s),hoy=new Date().toISOString().slice(0,10),ps=pagosOf(s);
+function cuoBlock(s){if(s.est!=='cuo')return'';const tot=s.q*s.p,sd=saldo(s),nd=nextDue(s),hoy=hoyL(),ps=pagosOf(s);
   return `<div class="mu" style="margin-top:6px"><b>Pago en cuotas</b> · Abonado ${NF(abon(s))} de ${NF(tot)} · Saldo <b>${NF(sd)}</b>${nd?`<br>Próxima cuota: ${NF(nd.m)} el ${esc(nd.f)}${nd.f<hoy?' <b style="color:#b3261e">(vencida)</b>':''}`:''}${ps.length?`<br>Pagos: ${ps.map(x=>esc(x.d)+' '+NF(x.m)).join(' · ')}`:''}</div>
   <div class="row" style="margin-top:6px;flex-wrap:wrap">${sd>0.004?`<button class="p" style="padding:4px 10px" data-a="rpay" data-i="${esc(s.id)}">Registrar pago</button><span class="pill wait">Entrega al terminar de pagar</span>`:(s.ent?`<span class="pill ok">Entregado ${esc(String(s.ent).slice(0,10))}</span>`:`<button class="p" style="padding:4px 10px" data-a="deliver" data-i="${esc(s.id)}">Marcar entregado</button>`)}</div>`}
 function openPay(id){const s=S.sales.find(x=>x.id===id);if(!s)return;const nd=nextDue(s),sd=saldo(s);
   sheet(`<h3>Registrar pago · ${esc(s.code)}</h3><div class="mu">Saldo ${NF(sd)}${nd?` · Cuota sugerida ${NF(nd.m)}`:''}</div><label>Monto (S/)</label><input id="py-m" type="number" step="0.01" inputmode="decimal" value="${r2(nd?nd.m:sd)}"><div id="err"></div><div class="row" style="margin-top:12px"><button class="p" style="flex:1" onclick="savePay('${esc(id)}')">Guardar pago</button><button onclick="closeM()">Cancelar</button></div>`)}
-function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:new Date().toISOString().slice(0,10),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
+function savePay(id){const s=S.sales.find(x=>x.id===id),m=+$('#py-m').value||0;if(m<=0)return warn('Escribe el monto');if(m>saldo(s)+0.005)return warn('El pago pasa del saldo ('+NF(saldo(s))+')');const L=pagosOf(s);L.push({d:hoyL(),m:m,w:myName()});s.pg=JSON.stringify(L);touch('sales',s);closeM();render()}
 const tvOf=s=>s.est!=='cuo'?'Venta directa':s.ent?'Vendida por separación · entregada':(saldo(s)>0.004?'Separada · en cuotas':'Separada · pagada, falta entregar');
 /* ---------- catálogo en línea (página pública para clientas) ---------- */
 const PUBU=(()=>{try{const c=new URLSearchParams(location.search).get('c')||'';return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c)?c:''}catch(e){return ''}})();
@@ -759,8 +764,10 @@ body.pubw *{box-sizing:border-box}
 @media(min-width:720px){.pw-g{grid-template-columns:repeat(3,1fr);gap:16px}}
 @media(min-width:1020px){.pw-g{grid-template-columns:repeat(4,1fr)}}
 .pc{background:#fff;border:1px solid #E6DCC8;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.pi{aspect-ratio:1/1;background:#E9E6E1;overflow:hidden}
-.pi img{width:100%;height:100%;object-fit:cover;display:block}
+.pi{aspect-ratio:4/3;background:#E9E6E1;overflow:hidden}
+.pi img{width:100%;height:100%;object-fit:contain;display:block}
+.pw-hero{display:block;width:100%;max-width:440px;margin:6px auto 10px;border-radius:14px;box-shadow:0 6px 24px rgba(60,45,20,.12)}
+.pw-cv{display:block;width:100%;max-width:440px;margin:0 auto 14px;border-radius:14px}
 .pb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
 .pr{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .pk{font:400 10px Montserrat,sans-serif;letter-spacing:.14em;color:#6E645A}
@@ -780,7 +787,7 @@ function startPublic(){
   document.body.className='pubw';
   const sty=document.createElement('style');sty.textContent=PUBCSS;document.head.appendChild(sty);
   const logo=`<svg viewBox="0 0 84 100"><path d="M38.5 7H0V100H84V7H45.5" fill="none" stroke="#0A0A0C" stroke-width="1.2"/><path d="M42 0L49 7L42 14L35 7Z M35 7H49" fill="none" stroke="#C9A24B" stroke-width="1.5"/><text x="42" y="78.5" text-anchor="middle" font-family="Bodoni Moda,serif" font-weight="500" font-size="64" fill="#0A0A0C">V</text></svg>`;
-  document.body.innerHTML=`<div id="pubw"><div class="pw-top">${logo}<b>VICTORIA</b><span>JOYERÍA</span></div><div class="pw-lema">${LEMA}</div><p class="pw-sub">Catálogo en línea · solo piezas disponibles</p>
+  document.body.innerHTML=`<div id="pubw"><div class="pw-top">${logo}<b>VICTORIA</b><span>JOYERÍA</span></div><div class="pw-lema">${LEMA}</div><img class="pw-hero" alt="Victoria Joyería" src="${COVERS.principal}"><p class="pw-sub">Catálogo en línea · solo piezas disponibles</p>
   <div class="pw-bar"><div class="pw-ch" id="pw-ch"></div><input class="pw-q" id="pw-q" placeholder="Buscar por código o descripción"></div><div id="pw-b"><p class="pw-empty">Cargando catálogo…</p></div>
   <div class="pw-ft"><b>${LEMA}</b>${esc(FOOTS.a)}<br>${esc(FOOT2)}<br>${esc(CONTACT)}<div class="pw-up" id="pw-up"></div></div></div>`;
   let data=null,tp='',q='';
@@ -794,7 +801,7 @@ function startPublic(){
     if(tp&&!tipos.some(t=>t.n===tp))tp='';
     $('#pw-ch').innerHTML=[['','Todo']].concat(tipos.map(t=>[t.n,t.n])).map(c=>`<button class="${tp===c[0]?'on':''}" data-t="${esc(c[0])}">${esc(c[1])}</button>`).join('');
     const ql=q.toLowerCase(),F2=L.filter(i=>(!tp||i.tipo===tp)&&(!ql||(i.code+' '+i.desc+' '+i.color+' '+i.tipo).toLowerCase().includes(ql)));
-    $('#pw-b').innerHTML=F2.length?tipos.filter(t=>F2.some(i=>i.tipo===t.n)).map(t=>`<h2 class="pw-h">${esc(t.n)}</h2><p class="pw-f">${esc(FRASES[t.n]||'')}</p><div class="pw-g">${F2.filter(i=>i.tipo===t.n).map(card).join('')}</div>`).join(''):'<p class="pw-empty">No hay piezas que coincidan. Escríbenos por WhatsApp y te ayudamos.</p>';
+    $('#pw-b').innerHTML=F2.length?tipos.filter(t=>F2.some(i=>i.tipo===t.n)).map(t=>`${COVERS[t.n]&&!tp&&!ql?`<img class="pw-cv" loading="lazy" alt="${esc(t.n)}" src="${COVERS[t.n]}">`:''}<h2 class="pw-h">${esc(t.n)}</h2><p class="pw-f">${esc(FRASES[t.n]||'')}</p><div class="pw-g">${F2.filter(i=>i.tipo===t.n).map(card).join('')}</div>`).join(''):'<p class="pw-empty">No hay piezas que coincidan. Escríbenos por WhatsApp y te ayudamos.</p>';
     $('#pw-up').textContent='Actualizado '+new Date(data.t||Date.now()).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
   };
   $('#pw-ch').onclick=e=>{const b=e.target.closest('button');if(b){tp=b.dataset.t;draw()}};
@@ -807,7 +814,16 @@ const catWeb=i=>(!i.del&&i.foto&&!S.catEx[i.code])?'Sí':'No';
 
 const esSep=s=>s.est==='cuo'&&!s.ent;
 const saleSt=s=>s.est==='cuo'?(saldo(s)>0.004?'sep':(s.ent?'ent':'pag')):'ven';
+function porVender(){
+  const q=(F.sq||'').toLowerCase(),ss=F.ss;
+  const L=live(S.items).filter(i=>left(i)>0&&(!q||(i.code+' '+i.desc+' '+i.color+' '+i.tipo).toLowerCase().includes(q)))
+    .sort(ss==='za'?(a,b)=>NC(b.code,a.code):ss==='m1'?(a,b)=>(+a.precio||0)-(+b.precio||0)||NC(a.code,b.code):ss==='m2'?(a,b)=>(+b.precio||0)-(+a.precio||0)||NC(a.code,b.code):(a,b)=>NC(a.code,b.code));
+  if(!L.length)return '<p class="mu">'+(q?'Ninguna pieza coincide.':'No hay piezas disponibles para vender.')+'</p>';
+  return L.map(i=>{const t=catInfo(i);return `<div class="card"><div class="row" style="align-items:flex-start;gap:10px">${i.foto?`<img src="${esc(i.foto)}" alt="" loading="lazy" data-a="zoom" data-u="${esc(i.foto)}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;flex:none">`:'<div class="nf" style="width:76px;height:76px;flex:none">Sin foto</div>'}
+    <div style="flex:1;min-width:0"><div class="row" style="justify-content:space-between"><b style="color:var(--ac)">${esc(i.code)}</b><b>${esc(t.pr)}</b></div><div>${esc(t.nom)} · ${esc(t.col)}</div><div class="mu">${esc(t.d)}</div><div style="margin-top:4px"><span class="pill ok">Disponibles: ${left(i)}</span></div></div></div>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="p" style="flex:1" data-a="sale" data-c="${esc(i.code)}">Vender</button><button style="flex:1" data-a="sepsale" data-c="${esc(i.code)}">Separar</button></div></div>`}).join('')}
 function salesList(){
+  if(F.sv==='p')return porVender();
   const A=mySales(),q=(F.sq||'').toLowerCase(),f=F.sv;
   const L=A.filter(s=>{const it=S.items.find(i=>i.code===s.code),k=saleSt(s);
     if(f==='v'&&s.est==='cuo')return false;if(f==='e'&&!(s.est==='cuo'&&s.ent))return false;if(f==='s'&&!esSep(s))return false;
@@ -829,7 +845,7 @@ function renderSales(){const e=$('#slst');if(e)e.innerHTML=salesList()}
 function vSales(){
   const A=mySales(),nv=A.filter(s=>s.est!=='cuo').length,ne=A.filter(s=>s.est==='cuo'&&s.ent).length,ns=A.length-nv-ne;
   return `<button class="p big" data-a="sale">＋ Registrar venta</button><div class="row" style="margin-top:8px"><button data-a="sepsale" style="flex:1">＋ Separar pieza (cuotas)</button></div>
-  <div class="chips" style="margin-top:10px">${[['','Todas',A.length],['s','Separadas',ns],['v','Ventas directas',nv],['e','Vendidas por separación',ne]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
+  <div class="chips" style="margin-top:10px">${[['p','Por vender',live(S.items).filter(i=>left(i)>0).length],['','Todas',A.length],['s','Separadas',ns],['v','Ventas directas',nv],['e','Vendidas por separación',ne]].map(c=>`<button class="${F.sv===c[0]?'on':''}" onclick="F.sv='${c[0]}';render()">${c[1]} (${c[2]})</button>`).join('')}</div>
   <input placeholder="Buscar código, descripción o cliente" value="${esc(F.sq)}" oninput="F.sq=this.value;renderSales()" style="margin:6px 0 8px"><select onchange="F.ss=this.value;renderSales()" style="margin-bottom:8px">${[['','Orden: más recientes'],['f1','Orden: fecha, más antiguas primero'],['az','Orden: código A → Z (0 → 9)'],['za','Orden: código Z → A (9 → 0)'],['m2','Orden: importe mayor a menor'],['m1','Orden: importe menor a mayor'],['cl','Orden: cliente A → Z']].map(o=>`<option value="${o[0]}" ${F.ss===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><div id="slst">${salesList()}</div>`;
 }
 function vCom(){
@@ -1122,8 +1138,8 @@ function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.o
 
 /* ---------- acciones ---------- */
 const act={
-  new:()=>{openItem(null);$('#ph').click()},open:d=>openDetail(d.c),edit:d=>openItem(d.c),sell:d=>openSale(d.c,0),sep:d=>openSale(d.c,1),sale:()=>openSale(undefined,0),sepsale:()=>openSale(undefined,1),rpay:d=>openPay(d.i),
-  deliver:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Confirmas la entrega?';return}const x=S.sales.find(v=>v.id===d.i);if(!x||!pagada(x))return;x.ent=new Date().toISOString().slice(0,10);touch('sales',x);render()},
+  new:()=>{openItem(null);$('#ph').click()},open:d=>openDetail(d.c),edit:d=>openItem(d.c),sell:d=>openSale(d.c,0),sep:d=>openSale(d.c,1),sale:(d)=>openSale(d.c||undefined,0),sepsale:(d)=>openSale(d.c||undefined,1),rpay:d=>openPay(d.i),
+  deliver:(d,t)=>{if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='¿Confirmas la entrega?';return}const x=S.sales.find(v=>v.id===d.i);if(!x||!pagada(x))return;x.ent=hoyL();touch('sales',x);render()},
   zoom:d=>{if(d.u)zoom(d.u)},bk:bk,syncnow:()=>sync(),
   newclient:()=>openClient(null,'sale'),newclient2:()=>openClient(null),client:d=>openClient(d.i),
   copygs:()=>{const t=$('#gscode').textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>setSync('Código copiado'),()=>{const v=$('#gsview');v.select();document.execCommand('copy');setSync('Código copiado')})},
